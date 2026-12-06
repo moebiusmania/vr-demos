@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#000000" />
+    <title>Labyrinth · VR Demos</title>
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <div id="start" class="overlay">
+      <h1>Labyrinth</h1>
+      <p>Walk with WASD / arrow keys or a gamepad's left stick.<br />Look where you want to go. Find the golden marker.</p>
+      <p style="color:#aaa">Gamepad: press any button after the page loads so Safari detects it.</p>
+      <button type="button">Start</button>
+      <a href="/" style="color:#aaa">Back</a>
+    </div>
+    <div class="rotate-hint">Rotate your phone to landscape.<br />If nothing happens, turn off Portrait Orientation Lock in Control Center.</div>
+
+    <a-scene cardboard-stereo device-orientation-permission-ui="enabled: false"
+             renderer="antialias: true; colorManagement: true" loading-screen="enabled: false"
+             fog="type: linear; color: #0b1020; near: 3; far: 16" background="color: #0b1020">
+      <a-entity id="maze" maze-world></a-entity>
+      <a-entity id="rig" maze-locomotion>
+        <a-entity camera="near: 0.05" look-controls="pointerLockEnabled: false" position="0 1.6 0"></a-entity>
+      </a-entity>
+      <a-entity light="type: hemisphere; color: #dfe8ff; groundColor: #3a3046; intensity: 1.1"></a-entity>
+      <a-entity light="type: directional; intensity: 0.9" position="-4 8 3"></a-entity>
+    </a-scene>
+  </body>
+</html>

@@ -10,6 +10,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         'spinning-cube': resolve(import.meta.dirname, 'demos/spinning-cube/index.html'),
+        maze: resolve(import.meta.dirname, 'demos/maze/index.html'),
       },
     },
   },

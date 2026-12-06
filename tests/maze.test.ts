@@ -138,3 +138,18 @@ describe('toWorldDelta', () => {
     expect(s.x).toBeCloseTo(0); expect(s.z).toBeCloseTo(-1)
   })
 })
+
+import { startYaw } from '../src/maze/generate'
+
+describe('startYaw', () => {
+  const open = (s: boolean, e: boolean): Maze => ({
+    width: 2, height: 2,
+    cells: [[{ n: true, w: true, s, e }, { n: true, w: !e, s: true, e: true }], [{ n: !s, w: true, s: true, e: true }, { n: true, w: true, s: true, e: true }]],
+  })
+  test('faces +Z (yaw π) when the south passage is open', () => {
+    expect(startYaw(open(false, true))).toBeCloseTo(Math.PI)
+  })
+  test('faces +X (yaw −π/2) when only east is open', () => {
+    expect(startYaw(open(true, false))).toBeCloseTo(-Math.PI / 2)
+  })
+})

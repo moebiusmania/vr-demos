@@ -54,3 +54,8 @@ export function wallSegments(maze: Maze, cellSize: number): Wall[] {
   }
   return walls
 }
+
+/** Yaw (A-Frame convention, forward = −Z at 0) that faces an open passage out of cell (0, 0). */
+export function startYaw(maze: Maze): number {
+  return maze.cells[0][0].s ? -Math.PI / 2 : Math.PI
+}
