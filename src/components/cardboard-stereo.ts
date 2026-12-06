@@ -1,6 +1,7 @@
 import AFRAME from 'aframe'
 import type { Scene } from 'three'
 import { StereoEffect } from 'three/examples/jsm/effects/StereoEffect.js'
+import { shouldPassThrough } from './stereo-guard'
 
 /**
  * Side-by-side stereo for Cardboard on browsers without WebXR (iPhone Safari).
@@ -29,7 +30,7 @@ AFRAME.registerComponent('cardboard-stereo', {
     // StereoEffect calls renderer.render per eye; the flag lets those calls through.
     let inEye = false
     renderer.render = (...[scene, camera]: Parameters<typeof original>) => {
-      if (inEye || renderer.xr.isPresenting) return original(scene, camera)
+      if (shouldPassThrough(inEye, renderer)) return original(scene, camera)
       inEye = true
       try {
         effect.render(scene as Scene, camera) // StereoEffect only needs Object3D APIs
