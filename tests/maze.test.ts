@@ -76,3 +76,65 @@ describe('wallSegments', () => {
     }
   })
 })
+
+import { moveWithCollision } from '../src/maze/collision'
+import { readInput, toWorldDelta } from '../src/maze/input'
+
+describe('moveWithCollision', () => {
+  // Single wall along x = 2, from z = 0 to z = 2.
+  const walls = [{ x1: 2, z1: 0, x2: 2, z2: 2 }]
+  const R = 0.3, T = 0.2
+
+  test('free move passes through', () => {
+    expect(moveWithCollision({ x: 1, z: 1 }, { x: 0.1, z: 0 }, walls, R, T)).toEqual({ x: 1.1, z: 1 })
+  })
+  test('blocked moving straight into wall', () => {
+    const p = moveWithCollision({ x: 1.55, z: 1 }, { x: 0.1, z: 0 }, walls, R, T)
+    expect(p.x).toBe(1.55)
+  })
+  test('slides along wall on diagonal input', () => {
+    const p = moveWithCollision({ x: 1.55, z: 1 }, { x: 0.1, z: 0.1 }, walls, R, T)
+    expect(p.x).toBe(1.55)
+    expect(p.z).toBeCloseTo(1.1)
+  })
+  test('no tunnelling with max step (2 m/s × 0.1 s) repeated', () => {
+    let p = { x: 1, z: 1 }
+    for (let i = 0; i < 20; i++) p = moveWithCollision(p, { x: 0.2, z: 0 }, walls, R, T)
+    expect(p.x).toBeLessThan(2 - T / 2 - R + 1e-9)
+  })
+})
+
+describe('readInput', () => {
+  const none: (null)[] = []
+  test('W forward, S back, A/D strafe, arrows too', () => {
+    expect(readInput(new Set(['KeyW']), none, 0.15)).toEqual({ strafe: 0, forward: 1 })
+    expect(readInput(new Set(['ArrowDown']), none, 0.15)).toEqual({ strafe: 0, forward: -1 })
+    expect(readInput(new Set(['KeyA']), none, 0.15)).toEqual({ strafe: -1, forward: 0 })
+    expect(readInput(new Set(['ArrowRight']), none, 0.15)).toEqual({ strafe: 1, forward: 0 })
+  })
+  test('diagonal W+D has magnitude ≤ 1', () => {
+    const { strafe, forward } = readInput(new Set(['KeyW', 'KeyD']), none, 0.15)
+    expect(Math.hypot(strafe, forward)).toBeCloseTo(1)
+  })
+  test('stick within deadzone → zero', () => {
+    expect(readInput(new Set(), [{ connected: true, axes: [0.1, -0.05] }], 0.15)).toEqual({ strafe: 0, forward: 0 })
+  })
+  test('stick up = forward; null and disconnected pads ignored', () => {
+    const r = readInput(new Set(), [null, { connected: false, axes: [1, 0] }, { connected: true, axes: [0, -1] }], 0.15)
+    expect(r.strafe).toBeCloseTo(0)
+    expect(r.forward).toBeCloseTo(1)
+  })
+})
+
+describe('toWorldDelta', () => {
+  test('yaw 0 forward → −Z', () => {
+    const d = toWorldDelta({ strafe: 0, forward: 1 }, 0, 2, 0.5)
+    expect(d.x).toBeCloseTo(0); expect(d.z).toBeCloseTo(-1)
+  })
+  test('yaw π/2 forward → −X; strafe right → −Z', () => {
+    const f = toWorldDelta({ strafe: 0, forward: 1 }, Math.PI / 2, 2, 0.5)
+    expect(f.x).toBeCloseTo(-1); expect(f.z).toBeCloseTo(0)
+    const s = toWorldDelta({ strafe: 1, forward: 0 }, Math.PI / 2, 2, 0.5)
+    expect(s.x).toBeCloseTo(0); expect(s.z).toBeCloseTo(-1)
+  })
+})
