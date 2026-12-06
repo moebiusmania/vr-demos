@@ -3,7 +3,11 @@ import { defineConfig } from 'vite'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// GitHub Pages project sites live under /<repo>/; the workflow passes that prefix as BASE_PATH.
+const base = `${process.env.BASE_PATH ?? ''}/`
+
 export default defineConfig({
+  base,
   server: { host: true },
   build: {
     rollupOptions: {
@@ -28,7 +32,6 @@ export default defineConfig({
         orientation: 'landscape',
         background_color: '#000000',
         theme_color: '#000000',
-        start_url: '/',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
