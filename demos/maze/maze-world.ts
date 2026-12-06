@@ -62,7 +62,7 @@ AFRAME.registerComponent('maze-world', {
 
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(extent, extent),
-      new THREE.MeshStandardMaterial({ color: '#34344a', roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: '#4a4658', roughness: 1 }),
     )
     floor.rotation.x = -Math.PI / 2
     floor.position.set(extent / 2, 0, extent / 2)
@@ -74,6 +74,10 @@ AFRAME.registerComponent('maze-world', {
     )
     marker.position.set(this.goal.x, 1.4, this.goal.z)
     group.add(marker)
+    // Golden glow spilling onto the walls around the goal: visible from neighbouring corridors.
+    const glow = new THREE.PointLight('#ffb000', 8, 7, 1.5)
+    glow.position.set(this.goal.x, 1.2, this.goal.z)
+    group.add(glow)
     this.goalMarker = marker
 
     this.disposeMesh()

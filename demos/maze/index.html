@@ -24,10 +24,14 @@
              fog="type: linear; color: #0b1020; near: 3; far: 16" background="color: #0b1020">
       <a-entity id="maze" maze-world></a-entity>
       <a-entity id="rig" maze-locomotion>
-        <a-entity camera="near: 0.05" look-controls="pointerLockEnabled: false" position="0 1.6 0"></a-entity>
+        <a-entity camera="near: 0.05" look-controls="pointerLockEnabled: false" position="0 1.6 0">
+          <!-- Lantern carried by the player: nearby walls bright, far ones fall off into the fog. -->
+          <a-entity light="type: point; color: #ffd9a8; intensity: 6; distance: 9; decay: 1.5" position="0.15 -0.2 0"></a-entity>
+        </a-entity>
       </a-entity>
-      <a-entity light="type: hemisphere; color: #dfe8ff; groundColor: #3a3046; intensity: 1.1"></a-entity>
-      <a-entity light="type: directional; intensity: 0.9" position="-4 8 3"></a-entity>
+      <!-- Dim cool sky fill + a low "moon" so wall faces of different orientation read differently. -->
+      <a-entity light="type: hemisphere; color: #9fb4ff; groundColor: #2a2236; intensity: 0.35"></a-entity>
+      <a-entity light="type: directional; color: #b8c8ff; intensity: 0.45" position="-4 6 3"></a-entity>
     </a-scene>
   </body>
 </html>
