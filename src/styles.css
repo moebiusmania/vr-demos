@@ -1,0 +1,24 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; }
+html, body { margin: 0; height: 100%; background: #000; color: #eee; overflow: hidden; }
+.overlay {
+  position: fixed; inset: 0; z-index: 10; display: grid; place-content: center; gap: 1rem;
+  text-align: center; background: rgba(0, 0, 0, .85); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.overlay[hidden] { display: none; }
+.overlay button, .demo-list a {
+  font: inherit; font-size: 1.25rem; padding: .9rem 1.6rem; border-radius: .75rem;
+  border: 0; background: #2d6cdf; color: #fff; text-decoration: none; display: inline-block;
+}
+.rotate-hint { display: none; }
+@media (orientation: portrait) {
+  .rotate-hint {
+    display: grid; place-content: center; position: fixed; inset: 0; z-index: 20;
+    background: #000; text-align: center; font-size: 1.25rem; padding: 2rem;
+  }
+}
+.launcher { padding: max(2rem, env(safe-area-inset-top)) 2rem 2rem; overflow: auto; height: 100%; box-sizing: border-box; }
+.demo-list { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.toast {
+  position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 30; margin: 0;
+  background: #b3261e; color: #fff; padding: .75rem 1rem; border-radius: .5rem; max-width: 80vw;
+}
