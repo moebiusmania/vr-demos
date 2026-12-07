@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- THROWAWAY PROBE: does the iOS gyro permission carry over to a new page load without a tap?
+     Not part of the build (not in rollupOptions.input). Delete once the question is answered. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Gyro probe</title>
+    <style>
+      body { margin: 0; padding: max(1.5rem, env(safe-area-inset-top)) 1.25rem 2rem; background: #0a0618; color: #f4ecff;
+        font: 16px/1.5 ui-monospace, Menlo, monospace; }
+      h1 { color: #2ff6ff; font-size: 1.3rem; margin: 0 0 1rem; }
+      .row { padding: .5rem 0; border-bottom: 1px solid #2a1f4d; }
+      .ok { color: #7dff9b; } .bad { color: #ff5c8a; } .wait { color: #ffe83d; }
+      button, a.btn { display: inline-block; margin: .5rem .5rem 0 0; padding: .8rem 1.2rem; border: 0; border-radius: .5rem;
+        font: inherit; font-weight: 700; background: #ff2fb4; color: #0a0618; text-decoration: none; }
+      a.btn { background: #2ff6ff; }
+      ol { padding-left: 1.2rem; color: #a99ccf; }
+    </style>
+  </head>
+  <body>
+    <h1>Gyro probe · load #<span id="load"></span></h1>
+    <ol>
+      <li>Fresh start: tap <b>Grant</b>, allow motion access.</li>
+      <li>Tap <b>Go to a new page</b> (no further taps after that).</li>
+      <li>Read the rows below on the new page, and send them to Claude.</li>
+    </ol>
+    <button id="grant" type="button">Grant (tap)</button>
+    <a class="btn" id="next" href="#">Go to a new page</a>
+
+    <div class="row">requestPermission API: <span id="api"></span></div>
+    <div class="row">Gyro events without a tap: <span id="events" class="wait">listening 3 s…</span></div>
+    <div class="row">requestPermission() without a tap: <span id="silent" class="wait">…</span></div>
+    <div class="row">Wake lock without a tap: <span id="wake" class="wait">…</span></div>
+    <div class="row">Grant result (after tap): <span id="granted">not tapped</span></div>
+    <div class="row">Display mode: <span id="mode"></span></div>
+    <div class="row">Gamepad (press buttons): <span id="pad">none seen yet</span></div>
+
+    <script type="module">
+      const $ = id => document.getElementById(id)
+      const set = (id, text, cls) => { $(id).textContent = text; $(id).className = cls ?? '' }
+      const load = Number(new URLSearchParams(location.search).get('load') ?? 1)
+      $('load').textContent = load
+      $('next').href = `?load=${load + 1}`
+      set('mode', matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'standalone (PWA)' : 'browser tab')
+
+      const DOE = globalThis.DeviceOrientationEvent
+      const hasApi = typeof DOE?.requestPermission === 'function'
+      set('api', hasApi ? 'present (iOS-style)' : 'absent (permission is implicit here)')
+
+      // 1. Passive: do orientation events arrive at all, with real values, before any tap?
+      let count = 0, last = null
+      addEventListener('deviceorientation', e => { if (e.beta !== null) { count++; last = e } })
+      setTimeout(() => {
+        if (count) set('events', `YES: ${count} events, beta=${last.beta.toFixed(1)}`, 'ok')
+        else set('events', 'NO events in 3 s', 'bad')
+      }, 3000)
+
+      // 2. Calling requestPermission() with no gesture: does it resolve or throw?
+      if (hasApi) {
+        DOE.requestPermission()
+          .then(r => set('silent', `resolved "${r}"`, r === 'granted' ? 'ok' : 'bad'))
+          .catch(e => set('silent', `threw ${e.name}: ${e.message}`, 'bad'))
+      } else set('silent', 'n/a')
+
+      // 3. Screen wake lock with no gesture.
+      if (navigator.wakeLock) {
+        navigator.wakeLock.request('screen')
+          .then(() => set('wake', 'acquired', 'ok'))
+          .catch(e => set('wake', `refused ${e.name}`, 'bad'))
+      } else set('wake', 'API absent', 'bad')
+
+      // Tap path, to set up the grant on the first load.
+      $('grant').addEventListener('click', async () => {
+        if (!hasApi) return set('granted', 'n/a (implicit)', 'ok')
+        try { const r = await DOE.requestPermission(); set('granted', r, r === 'granted' ? 'ok' : 'bad') }
+        catch (e) { set('granted', `threw ${e.name}`, 'bad') }
+      })
+
+      // 4. Gamepad: which button indices fire, to confirm A/B/triggers/d-pad mapping.
+      const poll = () => {
+        const pad = [...navigator.getGamepads()].find(p => p?.connected)
+        if (pad) {
+          const pressed = pad.buttons.flatMap((b, i) => (b.pressed ? [i] : []))
+          const axes = pad.axes.slice(0, 2).map(a => a.toFixed(2)).join(', ')
+          set('pad', `${pad.mapping || 'non-standard'} mapping · pressed [${pressed.join(', ')}] · stick ${axes}`, 'ok')
+        }
+        requestAnimationFrame(poll)
+      }
+      poll()
+    </script>
+  </body>
+</html>

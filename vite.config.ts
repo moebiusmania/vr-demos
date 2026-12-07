@@ -15,6 +15,8 @@ export default defineConfig({
         main: resolve(import.meta.dirname, 'index.html'),
         'spinning-cube': resolve(import.meta.dirname, 'demos/spinning-cube/index.html'),
         maze: resolve(import.meta.dirname, 'demos/maze/index.html'),
+        // Throwaway: tests whether the iOS gyro permission survives a page load. Remove with probe/.
+        probe: resolve(import.meta.dirname, 'probe/index.html'),
       },
     },
   },
