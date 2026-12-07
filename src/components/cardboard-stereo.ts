@@ -12,6 +12,8 @@ AFRAME.registerComponent('cardboard-stereo', {
   schema: {
     eyeSeparation: { type: 'number', default: 0.064 },
     // Barrel pre-distortion coefficients (radius in half-eye-heights); 0/0 disables correction.
+    // Shift of each eye image toward the screen centre, as a fraction of one eye's width.
+    lensOffset: { type: 'number', default: 0.04 },
     k1: { type: 'number', default: 0.3 },
     k2: { type: 'number', default: 0.1 },
   },
@@ -31,6 +33,7 @@ AFRAME.registerComponent('cardboard-stereo', {
     const effect = (this.effect = new LensStereoEffect(renderer))
     effect.setEyeSeparation(this.data.eyeSeparation)
     effect.setDistortion(this.data.k1, this.data.k2)
+    effect.setLensOffset(this.data.lensOffset)
     // LensStereoEffect calls renderer.render per eye; the flag lets those calls through.
     let inEye = false
     renderer.render = (...[scene, camera]: Parameters<typeof original>) => {
@@ -47,5 +50,6 @@ AFRAME.registerComponent('cardboard-stereo', {
   update(this: AFRAME.Component & { effect?: LensStereoEffect }) {
     this.effect?.setEyeSeparation(this.data.eyeSeparation)
     this.effect?.setDistortion(this.data.k1, this.data.k2)
+    this.effect?.setLensOffset(this.data.lensOffset)
   },
 })

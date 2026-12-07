@@ -23,14 +23,15 @@ void main() {
 const fragmentShader = /* glsl */ `
 uniform sampler2D tEye;
 uniform float aspect;
+uniform float cx;
 uniform float k1;
 uniform float k2;
 varying vec2 vUv;
 void main() {
   vec2 half_ = vec2(aspect, 1.0);
-  vec2 p = (vUv - 0.5) * 2.0 * half_;
+  vec2 p = (vUv - vec2(cx, 0.5)) * 2.0 * half_;
   float r2 = dot(p, p);
-  vec2 uv = p * (1.0 + k1 * r2 + k2 * r2 * r2) / (2.0 * half_) + 0.5;
+  vec2 uv = p * (1.0 + k1 * r2 + k2 * r2 * r2) / (2.0 * half_) + vec2(cx, 0.5);
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
     gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
     return;
@@ -48,7 +49,7 @@ export class LensStereoEffect {
   private readonly stereo = new StereoCamera()
   private readonly target = new WebGLRenderTarget(1, 1, { type: HalfFloatType })
   private readonly material = new ShaderMaterial({
-    uniforms: { tEye: { value: this.target.texture }, aspect: { value: 1 }, k1: { value: 0 }, k2: { value: 0 } },
+    uniforms: { tEye: { value: this.target.texture }, aspect: { value: 1 }, cx: { value: 0.5 }, k1: { value: 0 }, k2: { value: 0 } },
     vertexShader,
     fragmentShader,
     depthTest: false,
@@ -57,6 +58,7 @@ export class LensStereoEffect {
   private readonly quadScene = new Scene().add(new Mesh(new PlaneGeometry(2, 2), this.material))
   private readonly quadCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private readonly size = new Vector2()
+  private lensOffset = 0
 
   constructor(private readonly renderer: WebGLRenderer) {
     this.stereo.aspect = 0.5
@@ -65,6 +67,11 @@ export class LensStereoEffect {
 
   setEyeSeparation(eyeSep: number) {
     this.stereo.eyeSep = eyeSep
+  }
+
+  /** Shift each eye's image toward the screen centre by this fraction of an eye's width. */
+  setLensOffset(offset: number) {
+    this.lensOffset = offset
   }
 
   setDistortion(k1: number, k2: number) {
@@ -97,6 +104,7 @@ export class LensStereoEffect {
       renderer.clear()
       renderer.render(scene as Scene, eye)
       renderer.setRenderTarget(null)
+      material.uniforms.cx.value = 0.5 + (i === 0 ? this.lensOffset : -this.lensOffset)
       renderer.setScissor(i * size.x / 2, 0, size.x / 2, size.y)
       renderer.setViewport(i * size.x / 2, 0, size.x / 2, size.y)
       renderer.render(this.quadScene, this.quadCamera)

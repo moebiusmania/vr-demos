@@ -38,9 +38,22 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
+      // The manifest cannot control caching; the service worker does. Network first, so a
+      // reload always gets the latest deploy; the cache is only the offline fallback.
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png}'],
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        globPatterns: [],
+        navigateFallback: null,
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && !url.pathname.endsWith('/sw.js'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'app',
+              networkTimeoutSeconds: 3,
+              fetchOptions: { cache: 'no-cache' }, // revalidate past GitHub Pages' max-age
+            },
+          },
+        ],
       },
     }),
   ],
