@@ -31,7 +31,7 @@ void main() {
   vec2 half_ = vec2(aspect, 1.0);
   vec2 p = (vUv - vec2(cx, 0.5)) * 2.0 * half_;
   float r2 = dot(p, p);
-  vec2 uv = p * (1.0 + k1 * r2 + k2 * r2 * r2) / (2.0 * half_) + vec2(cx, 0.5);
+  vec2 uv = p * (1.0 + k1 * r2 + k2 * r2 * r2) / (2.0 * half_) + 0.5;
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
     gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
     return;

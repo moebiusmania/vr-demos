@@ -28,7 +28,7 @@ AFRAME.registerComponent('cardboard-stereo', {
   schema: {
     eyeSeparation: { type: 'number', default: 0.064 },
     // Shift of each eye image toward the screen centre, as a fraction of one eye's width.
-    lensOffset: { type: 'number', default: 0.08 },
+    lensOffset: { type: 'number', default: 0.05 },
     // Barrel pre-distortion coefficients (radius in half-eye-heights); 0/0 disables correction.
     k1: { type: 'number', default: 0.3 },
     k2: { type: 'number', default: 0.1 },
