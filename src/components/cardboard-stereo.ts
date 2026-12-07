@@ -1,16 +1,19 @@
 import AFRAME from 'aframe'
-import type { Scene } from 'three'
-import { StereoEffect } from 'three/examples/jsm/effects/StereoEffect.js'
+import type { PerspectiveCamera, Scene } from 'three'
+import { LensStereoEffect } from './lens-stereo-effect'
 import { shouldPassThrough } from './stereo-guard'
 
 /**
  * Side-by-side stereo for Cardboard on browsers without WebXR (iPhone Safari).
- * Routes A-Frame's scene render through three.js StereoEffect. StereoEffect reads
+ * Routes A-Frame's scene render through three.js LensStereoEffect. LensStereoEffect reads
  * renderer size each frame, so A-Frame's own resize handling keeps it correct.
  */
 AFRAME.registerComponent('cardboard-stereo', {
   schema: {
     eyeSeparation: { type: 'number', default: 0.064 },
+    // Barrel pre-distortion coefficients (radius in half-eye-heights); 0/0 disables correction.
+    k1: { type: 'number', default: 0.3 },
+    k2: { type: 'number', default: 0.1 },
   },
 
   init() {
@@ -22,25 +25,27 @@ AFRAME.registerComponent('cardboard-stereo', {
     else (scene as unknown as HTMLElement).addEventListener('renderstart', () => this.setup(), { once: true })
   },
 
-  setup(this: AFRAME.Component & { effect?: StereoEffect }) {
+  setup(this: AFRAME.Component & { effect?: LensStereoEffect }) {
     const renderer = (this.el as unknown as AFRAME.Scene).renderer
     const original = renderer.render.bind(renderer)
-    const effect = (this.effect = new StereoEffect(renderer))
+    const effect = (this.effect = new LensStereoEffect(renderer))
     effect.setEyeSeparation(this.data.eyeSeparation)
-    // StereoEffect calls renderer.render per eye; the flag lets those calls through.
+    effect.setDistortion(this.data.k1, this.data.k2)
+    // LensStereoEffect calls renderer.render per eye; the flag lets those calls through.
     let inEye = false
     renderer.render = (...[scene, camera]: Parameters<typeof original>) => {
       if (shouldPassThrough(inEye, renderer)) return original(scene, camera)
       inEye = true
       try {
-        effect.render(scene as Scene, camera) // StereoEffect only needs Object3D APIs
+        effect.render(scene as Scene, camera as PerspectiveCamera) // LensStereoEffect only needs Object3D APIs
       } finally {
         inEye = false
       }
     }
   },
 
-  update(this: AFRAME.Component & { effect?: StereoEffect }) {
+  update(this: AFRAME.Component & { effect?: LensStereoEffect }) {
     this.effect?.setEyeSeparation(this.data.eyeSeparation)
+    this.effect?.setDistortion(this.data.k1, this.data.k2)
   },
 })
