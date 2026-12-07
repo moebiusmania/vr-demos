@@ -2,6 +2,7 @@ import AFRAME from 'aframe'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { generateMaze, startYaw, wallSegments, type Wall } from '../../src/maze/generate'
+import { solveMaze } from '../../src/maze/solve'
 import { mulberry32 } from '../../src/maze/rng'
 import type { Vec2 } from '../../src/maze/collision'
 
@@ -21,6 +22,8 @@ AFRAME.registerComponent('maze-world', {
   start: { x: 1, z: 1 } as Vec2,
   startYaw: Math.PI,
   goal: { x: 1, z: 1 } as Vec2,
+  /** Cell centres from start to goal, for the autowalk. */
+  path: [] as Vec2[],
   seed: 0,
   goalMarker: null as THREE.Object3D | null,
 
@@ -40,6 +43,7 @@ AFRAME.registerComponent('maze-world', {
     const { size, cellSize, wallHeight, thickness } = this.data
     const maze = generateMaze(size, size, mulberry32(this.seed))
     this.walls = wallSegments(maze, cellSize)
+    this.path = solveMaze(maze, cellSize)
     const extent = size * cellSize
     const centre = (i: number) => i * cellSize + cellSize / 2
     this.start = { x: centre(0), z: centre(0) }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { mulberry32 } from '../src/maze/rng'
 import { generateMaze, wallSegments, type Maze } from '../src/maze/generate'
+import { solveMaze } from '../src/maze/solve'
 
 const W = 10
 const H = 10
@@ -151,5 +152,28 @@ describe('startYaw', () => {
   })
   test('faces +X (yaw −π/2) when only east is open', () => {
     expect(startYaw(open(true, false))).toBeCloseTo(-Math.PI / 2)
+  })
+})
+
+describe('solveMaze', () => {
+  const cell = 2
+  const maze = generateMaze(W, H, mulberry32(7))
+  const path = solveMaze(maze, cell)
+
+  test('runs from first to last cell centre', () => {
+    expect(path[0]).toEqual({ x: cell / 2, z: cell / 2 })
+    expect(path.at(-1)).toEqual({ x: (W - 0.5) * cell, z: (H - 0.5) * cell })
+  })
+
+  test('moves one open cell at a time', () => {
+    const walls = wallSegments(maze, cell)
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1], b = path[i]
+      expect(Math.hypot(b.x - a.x, b.z - a.z)).toBe(cell)
+      const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
+      const blocked = walls.some(w => Math.min(w.x1, w.x2) <= mid.x && mid.x <= Math.max(w.x1, w.x2)
+        && Math.min(w.z1, w.z2) <= mid.z && mid.z <= Math.max(w.z1, w.z2))
+      expect(blocked).toBe(false)
+    }
   })
 })

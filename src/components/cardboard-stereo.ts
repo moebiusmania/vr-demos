@@ -3,6 +3,22 @@ import type { PerspectiveCamera, Scene } from 'three'
 import { LensStereoEffect } from './lens-stereo-effect'
 import { shouldPassThrough } from './stereo-guard'
 
+type Tuning = { eyeSeparation: number; lensOffset: number; k1: number; k2: number }
+
+/** Lets a URL such as ?lensOffset=0.1&eyeSeparation=0.03 override the attributes, to tune on a phone without redeploying. */
+function tuned(data: Tuning): Tuning {
+  const query = new URLSearchParams(location.search)
+  const read = (key: keyof Tuning) => (query.has(key) && Number.isFinite(Number(query.get(key))) ? Number(query.get(key)) : data[key])
+  return { eyeSeparation: read('eyeSeparation'), lensOffset: read('lensOffset'), k1: read('k1'), k2: read('k2') }
+}
+
+function configure(effect: LensStereoEffect, data: Tuning) {
+  const t = tuned(data)
+  effect.setEyeSeparation(t.eyeSeparation)
+  effect.setDistortion(t.k1, t.k2)
+  effect.setLensOffset(t.lensOffset)
+}
+
 /**
  * Side-by-side stereo for Cardboard on browsers without WebXR (iPhone Safari).
  * Routes A-Frame's scene render through three.js LensStereoEffect. LensStereoEffect reads
@@ -11,9 +27,9 @@ import { shouldPassThrough } from './stereo-guard'
 AFRAME.registerComponent('cardboard-stereo', {
   schema: {
     eyeSeparation: { type: 'number', default: 0.064 },
-    // Barrel pre-distortion coefficients (radius in half-eye-heights); 0/0 disables correction.
     // Shift of each eye image toward the screen centre, as a fraction of one eye's width.
-    lensOffset: { type: 'number', default: 0.04 },
+    lensOffset: { type: 'number', default: 0.08 },
+    // Barrel pre-distortion coefficients (radius in half-eye-heights); 0/0 disables correction.
     k1: { type: 'number', default: 0.3 },
     k2: { type: 'number', default: 0.1 },
   },
@@ -31,9 +47,7 @@ AFRAME.registerComponent('cardboard-stereo', {
     const renderer = (this.el as unknown as AFRAME.Scene).renderer
     const original = renderer.render.bind(renderer)
     const effect = (this.effect = new LensStereoEffect(renderer))
-    effect.setEyeSeparation(this.data.eyeSeparation)
-    effect.setDistortion(this.data.k1, this.data.k2)
-    effect.setLensOffset(this.data.lensOffset)
+    configure(effect, this.data)
     // LensStereoEffect calls renderer.render per eye; the flag lets those calls through.
     let inEye = false
     renderer.render = (...[scene, camera]: Parameters<typeof original>) => {
@@ -48,8 +62,6 @@ AFRAME.registerComponent('cardboard-stereo', {
   },
 
   update(this: AFRAME.Component & { effect?: LensStereoEffect }) {
-    this.effect?.setEyeSeparation(this.data.eyeSeparation)
-    this.effect?.setDistortion(this.data.k1, this.data.k2)
-    this.effect?.setLensOffset(this.data.lensOffset)
+    if (this.effect) configure(this.effect, this.data)
   },
 })
