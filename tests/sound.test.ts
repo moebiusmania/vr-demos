@@ -1,8 +1,9 @@
-import { describe, expect, test } from 'bun:test'
-import { Vector3 } from 'three'
+import { afterEach, describe, expect, test } from 'bun:test'
+import { Matrix4, Vector3 } from 'three'
 import { RIDE_TIME } from '../src/ride/timetable'
 import { CHIME, FANFARE, JINGLE, Music, type Due, type Score } from '../src/sound/music'
 import { cubeSound, Every, hubSound, labyrinthSound, rideSound, type Air } from '../src/sound/places'
+import { Sound } from '../src/sound/sound'
 import { BASS, MELODY, parse, TUNE_BEATS } from '../src/sound/tune'
 import { EFFECTS, note, RATE, room, wave } from '../src/sound/waves'
 
@@ -251,5 +252,116 @@ describe('places', () => {
     expect(count('step')).toBe(10)
     maze.win()
     expect(count('jingle')).toBe(1)
+  })
+})
+
+const g = globalThis as Record<string, unknown>
+const saved = { AudioContext: g.AudioContext, document: g.document }
+afterEach(() => { Object.assign(g, saved) })
+
+/** Enough of a browser's audio to build on. resume() can be told to fail. */
+class FakeContext {
+  static last: FakeContext
+  state = 'suspended'
+  currentTime = 0
+  refuse = false
+  resumed = 0
+  started: unknown[] = []
+  constructor() {
+    FakeContext.last = this
+    const node = (): unknown => new Proxy({} as Record<string, unknown>, {
+      get: (own, key: string) => own[key] ??= key === 'connect' ? (to: unknown) => to
+        : key === 'start' ? () => { this.started.push(own) }
+        : key === 'getChannelData' ? () => ({ set() {} })
+        : key === 'value' ? 0
+        : /^(disconnect|stop|set|cancel|linear|copy)/.test(key) ? () => {} : node(),
+      set: (own, key: string, value) => { own[key] = value; return true },
+    })
+    return new Proxy(this, { get: (own, key) => key in own ? own[key as keyof this] : node })
+  }
+  async suspend() { this.state = 'suspended' }
+  async resume() {
+    this.resumed++
+    if (this.refuse) throw new Error('interrupted')
+    this.state = 'running'
+  }
+}
+
+function useEverything(sound: Sound): void {
+  sound.signal('shut')
+  sound.signal('chime')
+  sound.leave()
+  sound.enter('hub')
+  sound.play('tick', { level: 0.5, pitch: 2, delay: 0.1 })
+  sound.phrase(FANFARE)
+  const spot = sound.spot(new Vector3(1, 2, 3), 2)
+  spot.move(new Vector3())
+  spot.play('clack')
+  spot.note({ instrument: 'box', midi: 81, level: 1 })
+  sound.hiss('lowpass').set(0.5, 400)
+  sound.music('ride', 1)
+  sound.music(null)
+  sound.update(new Matrix4())
+  sound.leave()
+  sound.wake()
+}
+
+describe('Sound', () => {
+  const page = () => Object.assign(new EventTarget(), { visibilityState: 'visible' })
+  test('without Web Audio everything stays silent and nothing breaks', () => {
+    useEverything(new Sound(null))
+    g.document = page()
+    g.AudioContext = undefined
+    useEverything(Sound.open())
+    g.AudioContext = class { constructor() { throw new Error('no') } }
+    useEverything(Sound.open())
+  })
+  test('plays once it is opened by a tap', () => {
+    g.document = page()
+    g.AudioContext = FakeContext
+    useEverything(Sound.open())
+    expect(FakeContext.last.state).toBe('running')
+    expect(FakeContext.last.started.length).toBeGreaterThan(5)
+  })
+  test('sleeps while the page is hidden', () => {
+    const doc = page()
+    g.document = doc
+    g.AudioContext = FakeContext
+    Sound.open()
+    const context = FakeContext.last
+    doc.visibilityState = 'hidden'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(context.state).toBe('suspended')
+    doc.visibilityState = 'visible'
+    doc.dispatchEvent(new Event('visibilitychange'))
+    expect(context.state).toBe('running')
+  })
+  test('tries again when iOS would not let it resume', async () => {
+    g.document = page()
+    g.AudioContext = FakeContext
+    const sound = Sound.open()
+    const context = FakeContext.last
+    context.state = 'interrupted'
+    context.refuse = true
+    sound.wake()
+    await Promise.resolve()
+    expect(context.state).toBe('interrupted')
+    context.refuse = false
+    sound.wake()
+    expect(context.state).toBe('running')
+    const calls = context.resumed
+    sound.wake()
+    expect(context.resumed).toBe(calls) // nothing to do while it runs
+  })
+  test('does not catch up on music that was missed', () => {
+    g.document = page()
+    g.AudioContext = FakeContext
+    const sound = Sound.open()
+    sound.enter('hub')
+    sound.update(new Matrix4())
+    const before = FakeContext.last.started.length
+    FakeContext.last.currentTime = 30
+    sound.update(new Matrix4())
+    expect(FakeContext.last.started.length - before).toBeLessThan(6)
   })
 })
