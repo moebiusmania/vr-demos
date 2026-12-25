@@ -58,13 +58,11 @@ On a computer, drag with the mouse to look around.
 - `src/world/`: the director that moves between places, asset loading, characters, backdrops, effects.
 - `src/stereo/`: side-by-side rendering with lens correction.
 - `src/input/`, `src/maze/`, `src/platform/`: controls, maze logic and browser features, without A-Frame.
-- `art/`: every model and render, as Blender Python scripts. `docs/`: the functional description.
+- `art/`: every model and render, as Blender Python scripts. `docs/`: the functional description, the style guide, and how to add an experience.
 
 ### Adding a demo
 
-1. Write `src/stages/<name>.ts`, returning a `Stage`.
-2. Register it in `PLACES` (`src/world/director.ts`), `Place` (`src/stages/stage.ts`) and `DEMOS` (`src/main.ts`), and list its files in `src/world/assets.ts`.
-3. Give it a toy in the hub: a group in `art/sets.py`, and an entry in `toys` in `src/stages/hub.ts`.
+Follow [`docs/adding-an-experience.md`](docs/adding-an-experience.md), from the idea to the final checks. The look is set out in [`docs/style-guide.md`](docs/style-guide.md): a new demo is another corner of the same bedroom.
 
 ### Rebuilding the art
 

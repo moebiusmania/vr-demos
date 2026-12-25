@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A PWA hosting small VR demos for an iPhone in a Google Cardboard viewer. iOS Safari has no WebXR `immersive-vr`, so side-by-side stereo is rendered by us, not by A-Frame's VR mode. You are toy-sized in a child's bedroom, seen at three times of day. `docs/functional-description.md` describes the behaviour.
 
+**Before adding or changing anything visible** (a demo, model, sign, character, colour, page styling), read `docs/style-guide.md` and follow it. New demos are new spots in the same bedroom, built by the scripts in `art/`; to add one, follow `docs/adding-an-experience.md` step by step. Compare screenshots with the existing places before calling it done, and update `docs/functional-description.md` when behaviour changes.
+
 ## Commands
 
 Package manager and test runner is Bun.

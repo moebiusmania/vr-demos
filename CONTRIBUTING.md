@@ -29,7 +29,7 @@ CI runs both on `main`, so both must pass.
 - Don't upgrade `three` independently of A-Frame. It is aliased to the `super-three` build A-Frame expects.
 - Everything after the start screen must work with a gamepad alone and with touch alone: the phone is inside a viewer by then.
 - Models and renders are built by the scripts in `art/`. Change the script and rebuild; don't edit the files in `public/world/` by hand.
-- See "Adding a demo" in the README for the places a new demo has to be registered.
+- Follow [`docs/style-guide.md`](docs/style-guide.md) for anything visible, and [`docs/adding-an-experience.md`](docs/adding-an-experience.md) to add a demo.
 - Test on a real iPhone in a Cardboard viewer when your change affects rendering or input.
 
 ## Pull requests

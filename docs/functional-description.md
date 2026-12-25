@@ -1,6 +1,6 @@
 # VR Demos: functional description
 
-Status as of 2026-12-25, commit `e186ba4`. Covers behaviour and tech stack only; visual design is left out.
+Status as of 2026-12-25, commit `f447bb9`. Covers behaviour and tech stack only; for the visual design see [`style-guide.md`](style-guide.md).
 
 ## 1. Purpose
 
@@ -10,54 +10,88 @@ It is a static site with no backend, accounts or stored user data. It is publish
 
 ## 2. User flow
 
-1. The user opens the **launcher** and picks a demo. Each demo is a separate page.
-2. The demo loads behind a **Start overlay**, which also links back to the launcher.
-3. Tapping **Start** runs these steps in order:
+The app is a single page. Motion access is asked for once, at the start, and everything after that happens inside the viewer.
+
+1. The **start screen** shows a Start button and the state of motion access, full screen and the gamepad.
+2. Tapping **Start** runs these steps in order:
    1. Request motion-sensor permission. This comes first because iOS only accepts the request from a fresh tap.
    2. Request a screen wake lock, so the phone does not dim. It is requested again when the page returns to the foreground.
    3. Enter fullscreen.
    4. Lock the screen to landscape.
-4. The overlay closes and the user puts the phone in the viewer.
+3. A **"Phone in the viewer?"** sign appears in stereo. The user fits the phone and presses any button, or taps. The direction they face at that moment becomes "ahead". The press also makes the gamepad visible to the browser.
+4. The **hub** opens. The user picks a demo there, and returns there from every demo.
 
-Features the browser lacks are skipped without an error. If motion access is denied, the demo still runs without head tracking and a message explains how to fix it. A hint asks the user to rotate the phone when it is in portrait.
+Features the browser lacks are skipped without an error. Where full screen is not available, the start screen suggests adding the page to the Home Screen. After Start, a phone held in portrait shows a hint to turn it sideways.
+
+If motion access is denied, a message explains how to fix it and offers **Reload** or **Continue without head tracking**. In the second case the user looks around by dragging a finger.
 
 Head tracking covers **rotation only**. Physically moving the head does not move the viewpoint.
 
-## 3. Demos
+Places change behind a closing and opening circle. If a download fails, the app tries again every 2 s.
+
+### Controls
+
+Everything after the start screen works with a gamepad alone or with touch alone.
+
+| Action | Gamepad | Touch or viewer button | Keyboard |
+| --- | --- | --- | --- |
+| Pick a demo in the hub | Look at it, or push the left stick or D-pad sideways | Look at it | Look at it, or left/right arrow, A/D |
+| Open, confirm | A, or any button not listed here | Tap; a slow press also counts | Enter, Space |
+| Walk in the labyrinth | Left stick or D-pad | Hold to walk forward | WASD, arrow keys |
+| Return to the hub | B or menu | Look down at the Home token and tap | Escape, Backspace |
+
+The Home token also works with the gamepad's A button. A touch that moves more than 14 pixels is a drag and does not count as a press. On a computer, dragging with the mouse looks around.
+
+### Links
+
+| Parameter | Effect |
+| --- | --- |
+| `?demo=cube`, `?demo=labyrinth` | Opens that demo after the "Phone in the viewer?" sign, instead of the hub |
+| `?seed=N` | Fixes the labyrinth's maze (see below) |
+| `?eyeSeparation=`, `?lensOffset=`, `?k1=`, `?k2=` | Lens tuning (see section 4) |
+
+## 3. Places
+
+The user is the size of a toy in a child's bedroom. Each place is the same room at another time of day.
+
+### Hub
+
+Two toys stand side by side, one for each demo. The picked one lifts and lights up. Pressing with nothing picked makes both toys move, to show what can be chosen. The user stands still.
 
 ### Spinning cube
 
-A rotating cube in front of the user, with head tracking and no other interaction. It is used to check that the stereo image fuses correctly.
+A rotating toy cube in front of the user, who stands still. It is used to check that the stereo image fuses correctly. The cube blinks and its eyes follow the user. The only interaction is going home.
 
 ### Labyrinth
 
-A first-person maze. The goal is to reach a golden marker in the opposite corner.
+A first-person maze. The goal is to reach a golden star in the opposite corner.
 
 | Aspect | Behaviour |
 | --- | --- |
 | Maze | 10 × 10 cells of 2 m, randomly generated, with exactly one route between any two cells |
-| Reproducibility | `?seed=N` in the URL gives a fixed maze; each following maze uses the next seed |
-| Controls | WASD, arrow keys, or a gamepad's left stick |
+| Corridors | Run at least 4 cells before turning, where there is room. On average the route is about 34 cells long and turns every 4 |
+| Reproducibility | `?seed=N` in the URL gives a fixed maze; each following maze uses the next seed. Mazes from before commit `a3ddb94` differ for the same seed |
 | Movement | 2 m/s, relative to where the user is looking |
 | Collision | The player slides along walls and cannot pass through them |
-| Goal | Coming within 0.8 m of the marker generates a new maze and returns the player to the start |
+| Goal | Coming within 0.8 m of the star sets off a 1 s celebration, then a new maze with the player at the start |
 | Autowalk | After 3 s without movement input, the player walks the solution route automatically, maze after maze |
+| Going home | The Home token appears on the floor when the user looks down about 30° or more |
 
-The first movement input turns autowalk off until the page is reloaded. The 3 s count starts when the scene starts running, not when Start is tapped, so autowalk can begin behind the overlay.
+Autowalk pauses while the user looks down, so the Home token stays within reach, and continues when they look up. The first movement input turns it off until the user leaves the labyrinth. Holding a touch counts as movement, unless the user is aiming at the Home token.
 
 ## 4. Stereo rendering and lens correction
 
 ### Status
 
-**Implemented, enabled in both demos, and confirmed on a real device.** On 2026-12-07 the image was confirmed to fuse into a single cube on an iPhone in a Cardboard viewer, using the default values below. That state is tagged `baseline-stereo-v1`, and the stereo code has not changed since.
+**Implemented and used everywhere after the start screen.** On 2026-12-07 the image was confirmed to fuse into a single cube on an iPhone in a Cardboard viewer, using the default values below. That state is tagged `baseline-stereo-v1`.
 
-The original design spec (2026-12-06) lists lens correction as a non-goal. It was added afterwards, so the spec is out of date on this point.
+The code was rewritten on 2026-12-25 with the same formula and defaults. The rewrite has been checked in desktop Chrome; a check on a device is not recorded yet.
 
 ### How it works
 
 For every frame, and for each eye:
 
-1. The scene is rendered from that eye's position into an off-screen texture.
+1. The scene is rendered from that eye's position into an off-screen texture with 4× multisampling.
 2. The texture is drawn into that eye's half of the screen through a **barrel-distortion** shader. This is intended to cancel the opposite (pincushion) distortion added by the viewer's lenses.
 3. The image and its distortion centre are shifted toward the middle of the screen, to line up with the lens.
 
@@ -74,13 +108,13 @@ Stereo is bypassed for native WebXR sessions and for off-screen renders.
 | `k1` | `0.3` | First distortion coefficient |
 | `k2` | `0.1` | Second distortion coefficient |
 
-Setting `k1` and `k2` to `0` turns the distortion off. All four can be overridden in a demo's URL for tuning on the phone, for example:
+Setting `k1` and `k2` to `0` turns the distortion off. All four can be overridden in the URL for tuning on the phone, for example:
 
 ```
-/demos/spinning-cube/?lensOffset=0.08&k1=0.2&k2=0.05
+/?demo=cube&lensOffset=0.08&k1=0.2&k2=0.05
 ```
 
-Overrides apply only to that page load. They are not saved or carried between pages.
+Overrides apply to the hub and every demo until the page is loaded without them. They are not saved.
 
 ### Current limitations
 
@@ -88,14 +122,15 @@ Overrides apply only to that page load. They are not saved or carried between pa
 - **Approximate values.** The coefficients are not derived from the viewer's lens data, and the camera's field of view is not matched to the lenses.
 - **No chromatic aberration correction.** Colour fringing from the lenses is not compensated.
 - **Reduced visible area.** The distortion shrinks the image, leaving black borders. With the defaults it fills about 81% of the height along the vertical axis through each lens centre.
-- **No antialiasing of the 3D scene.** The scenes request antialiasing, but it does not apply to the off-screen eye textures, which have no multisampling configured.
-- **No automated tests of the image.** Tests cover the bypass rule only; distortion and alignment have to be checked by eye on a device.
+- **No automated tests of the image.** Tests cover the bypass rule and the URL overrides only; distortion and alignment have to be checked by eye on a device.
 
 ## 5. Installation and offline use
 
 The app is a PWA and can be added to the home screen, where it opens without browser controls.
 
 The service worker is **network first**: it fetches the latest version and falls back to its cache if the network fails or takes longer than 3 s. Nothing is downloaded in advance, so only content already loaded through the service worker is available offline.
+
+In practice the app opens offline **from the second online visit**: on the first one the page loads before the service worker takes over. A demo also needs its own files, which the app fetches in the background once the hub is open. `?demo=` links work offline too.
 
 ## 6. Tech stack
 
@@ -105,7 +140,8 @@ The service worker is **network first**: it fetches the latest version and falls
 | 3D and scenes | A-Frame 1.8 |
 | Rendering | three.js, through `super-three` 0.184.0 (the build A-Frame expects), with custom GLSL shaders for lens correction |
 | Browser APIs | DeviceOrientation, Fullscreen, Screen Orientation, Screen Wake Lock, Gamepad |
-| Build | Vite 8, as a multi-page app with one HTML page per demo |
+| Models and renders | Blender 5.2 (Cycles) Python scripts and ImageMagick; the output is committed |
+| Build | Vite 8, as a single page |
 | PWA | `vite-plugin-pwa` 2 (Workbox) |
 | Package manager and tests | Bun 1.4 |
 | CI and hosting | GitHub Actions: tests, type check and build, then deployment to GitHub Pages on every push to `main` |
@@ -116,14 +152,17 @@ The development server runs over HTTPS on the local network, because phones only
 
 | Path | Responsibility |
 | --- | --- |
-| `index.html` | Launcher |
-| `demos/<name>/` | One page per demo, plus its A-Frame components |
-| `src/demo-shell.ts` | Start flow shared by all demos |
-| `src/components/` | Stereo rendering and lens correction |
+| `index.html`, `src/main.ts` | Start screen, and the one A-Frame scene behind it |
+| `src/stages/` | One file per place: the ready sign, the hub and each demo |
+| `src/world/` | Moving between places, asset loading, characters, backdrops, effects |
+| `src/stereo/` | Stereo rendering and lens correction |
+| `src/input/` | Gamepad, touch and keyboard controls |
 | `src/platform/` | Wrappers for browser features that may be missing |
-| `src/maze/` | Maze generation, route solving, collision and input, independent of A-Frame |
-| `tests/` | Unit tests for maze logic, platform wrappers and the stereo bypass rule |
+| `src/maze/` | Maze generation, route solving, collision, autowalk and visibility, independent of A-Frame |
+| `art/` | Blender scripts that build every model and render |
+| `public/` | Icons, start screen images, models and renders |
+| `tests/` | Unit tests for maze logic, controls, platform wrappers, the stereo bypass rule and lens overrides |
 
-## 7. Other open items
+## 7. Open items
 
-- **Gyro probe page.** `probe/` is a temporary diagnostic page that checks whether iOS motion permission survives a page change. It is not linked from the launcher but is included in the production build. It is meant to be deleted once that question is answered.
+- **Device check of the 2026-12-25 rebuild.** Stereo comfort, frame rate and gamepad button mapping have not been recorded on a real iPhone. Tests so far used desktop Chrome with simulated touch, gamepad and motion sensors.
