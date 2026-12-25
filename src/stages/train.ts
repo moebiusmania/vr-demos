@@ -1,6 +1,7 @@
 import { Color, DirectionalLight, Group, MathUtils, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3 } from 'three'
 import { turnBetween } from '../maze/walker'
 import { RIDE_TIME, Timetable, type RideData } from '../ride/timetable'
+import { rideSound } from '../sound/places'
 import { environment, model, picture } from '../world/assets'
 import { EYE, painted } from '../world/backdrop'
 import { Car, CubeToy, HomeToken } from '../world/cast'
@@ -104,12 +105,18 @@ export async function train(world: World): Promise<Stage> {
       .addScaledVector(across, MathUtils.clamp(reach * down.dot(across), -0.35, 0.35))
   }
 
+  const noise = rideSound(world.sound)
+  home.onAim = () => world.sound.play('tick', { level: 0.5 })
+
   const stage: Stage = {
     reticle: null,
     update({ dt, time, input, eye, gaze }) {
       const lookingDown = gaze.y < -0.5
       const leave = input.back || (home.aimed && input.select)
-      if (clock < 0 && input.select && !leave) clock = 0
+      if (clock < 0 && input.select && !leave) {
+        clock = 0
+        noise.depart()
+      }
 
       let step = 0
       if (clock >= 0) {
@@ -123,10 +130,12 @@ export async function train(world: World): Promise<Stage> {
           cheering = CHEER
           confetti.points.position.copy(engine.root.position).setY(engine.root.position.y + 2)
           confetti.fire(time)
+          noise.arrive()
         }
       }
       settle(dt)
       for (const car of cars) car.roll(dt, step)
+      noise.update({ speed: dt > 0 ? step / dt : 0, climb: wagon.ahead.y, step })
 
       cheering = Math.max(0, cheering - dt)
       cube.joy = cheering > 0 || (clock > 0 && wagon.ahead.y < -0.3) ? 1 : 0

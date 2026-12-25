@@ -5,6 +5,8 @@ import './styles.css'
 import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import { canFullscreen } from './platform/fullscreen'
 import { requestEverything } from './platform/start'
+import { Sound } from './sound/sound'
+import { warm } from './sound/waves'
 import type { Place } from './stages/stage'
 import { installStereo } from './stereo/cardboard-stereo'
 import { preload } from './world/assets'
@@ -25,6 +27,7 @@ const say = (row: string, state: string, on: boolean) => {
 }
 
 let director: Director | null = null
+let sound = new Sound(null) // silent until the Start tap
 
 AFRAME.registerComponent('stage-director', {
   tick(_time: number, delta: number) {
@@ -57,6 +60,7 @@ function enter(tracking: boolean): void {
     scene: scene.object3D as unknown as Scene,
     camera: scene.camera as unknown as PerspectiveCamera,
     rig: rig.object3D,
+    sound,
   }, head.object3D, installStereo(renderer), DEMOS[new URLSearchParams(location.search).get('demo') ?? ''] ?? 'hub')
   director.begin()
   byId('launch').remove()
@@ -73,7 +77,7 @@ function watchRotation(): void {
 
 start.addEventListener('click', async () => {
   start.disabled = true
-  const { motion } = await requestEverything(document.documentElement)
+  const { motion } = await requestEverything(document.documentElement, () => { sound = Sound.open() })
   if (motion === 'granted') enter(true)
   else {
     byId('intro').hidden = true
@@ -95,9 +99,13 @@ window.addEventListener('gamepadconnected', showPad)
 window.addEventListener('gamepaddisconnected', showPad)
 showPad()
 
-// Fetch the first room while the start screen is being read.
-window.addEventListener('load', () => void preload('hub'))
-if (document.readyState === 'complete') void preload('hub')
+// Fetch the first room and make the sounds while the start screen is being read.
+const prepare = () => {
+  void preload('hub')
+  warm()
+}
+if (document.readyState === 'complete') prepare()
+else window.addEventListener('load', prepare)
 
 if (scene.hasLoaded) start.disabled = false
 else {

@@ -61,6 +61,14 @@ describe('requestEverything', () => {
     expect(await requestEverything(el)).toEqual({ motion: 'granted', fullscreen: true, landscape: true })
     expect(order).toEqual(['motion', 'fullscreen', 'landscape'])
   })
+  test('opens the sound within the tap itself, but only after asking for motion', async () => {
+    const order: string[] = []
+    g.DeviceOrientationEvent = { requestPermission: async () => { order.push('motion'); return 'granted' } }
+    g.screen = {}
+    const asked = requestEverything({} as Element, () => { order.push('sound') })
+    expect(order).toEqual(['motion', 'sound']) // already now: once the tap is over, iOS allows neither
+    await asked
+  })
   test('carries on when everything is refused', async () => {
     g.DeviceOrientationEvent = { requestPermission: async () => 'denied' }
     g.screen = {}

@@ -1,5 +1,6 @@
 import { InstancedMesh, type Object3D, type PerspectiveCamera, type Scene, type Vector3, type WebGLRenderer } from 'three'
 import type { Input } from '../input/controls'
+import type { Air } from '../sound/places'
 
 export type Place = 'ready' | 'hub' | 'spinning-cube' | 'train' | 'labyrinth'
 
@@ -13,6 +14,8 @@ export interface World {
   faceYaw(yaw: number): void
   /** Close the iris, run the change unseen, and open again. */
   blink(change: () => void): void
+  /** Everything played through it ends when the place is left. */
+  sound: Air
 }
 
 export interface Frame {

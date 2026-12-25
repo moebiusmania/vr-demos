@@ -1,6 +1,7 @@
 import { DirectionalLight, Group, Mesh, Vector3, type ShaderMaterial } from 'three'
 import { Focus } from '../input/focus'
 import { Timetable, type RideData } from '../ride/timetable'
+import { hubSound } from '../sound/places'
 import { environment, model, picture } from '../world/assets'
 import { projected, surroundings, VIEWS } from '../world/backdrop'
 import { Car, CubeToy, StarToy } from '../world/cast'
@@ -77,6 +78,7 @@ export async function hub(world: World): Promise<Stage> {
 
   const focus = new Focus(toys.length)
   const toward = new Vector3()
+  const noise = hubSound(world.sound), from = new Vector3()
 
   const stage: Stage = {
     reticle: { onTarget: false, distance: 3 },
@@ -105,12 +107,14 @@ export async function hub(world: World): Promise<Stage> {
         car.place(track, travelled - i * MINI_GAP)
         car.roll(dt, step)
       })
+      noise.update(picked, engine.root.getWorldPosition(from), step)
       dust.update(time)
       stage.reticle = { onTarget: gazed >= 0 && gazed === picked, distance: 3 }
 
       if (!input.select) return null
       if (picked >= 0) return toys[picked].place
       toys.forEach(t => { t.nudge = 1 }) // pressed at nothing: show what can be picked
+      noise.nothing()
       return null
     },
     dispose() {

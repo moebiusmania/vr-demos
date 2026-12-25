@@ -9,6 +9,7 @@ import { mulberry32 } from '../maze/rng'
 import { cellsInSight } from '../maze/sight'
 import { solveMaze } from '../maze/solve'
 import { Autowalk } from '../maze/walker'
+import { labyrinthSound } from '../sound/places'
 import { environment, model, picture } from '../world/assets'
 import { surroundings, VIEWS } from '../world/backdrop'
 import { HomeToken, StarToy } from '../world/cast'
@@ -126,12 +127,17 @@ export async function labyrinth(world: World): Promise<Stage> {
   }
   build()
 
+  // The crickets are out there, behind the moonlit window.
+  const noise = labyrinthSound(world.sound, goal, new Vector3(EXTENT + 6, 4, EXTENT + 6))
+  home.onAim = () => world.sound.play('tick', { level: 0.5 })
+
   const stage: Stage = {
     reticle: null,
     update({ dt: elapsed, time, input, eye, gaze }) {
       const dt = Math.min(elapsed, MAX_STEP)
       const lookingDown = gaze.y < -0.5
       const pos = rig.position
+      const before = { x: pos.x, z: pos.z }
 
       if (cheering > 0) {
         cheering -= elapsed
@@ -155,8 +161,10 @@ export async function labyrinth(world: World): Promise<Stage> {
           cheering = CHEER
           star.joy = 1
           confetti.fire(time)
+          noise.win()
         }
       }
+      noise.update(dt, Math.hypot(pos.x - before.x, pos.z - before.z))
 
       if (!lookingDown) { // waits wherever you would look down next, and stays put once you do
         const flat = Math.hypot(gaze.x, gaze.z) || 1

@@ -1,4 +1,5 @@
 import { DirectionalLight, Group, Mesh, Vector3 } from 'three'
+import { cubeSound } from '../sound/places'
 import { environment, model, picture } from '../world/assets'
 import { projected, surroundings, VIEWS } from '../world/backdrop'
 import { CubeToy, HomeToken } from '../world/cast'
@@ -36,11 +37,16 @@ export async function spinningCube(world: World): Promise<Stage> {
   root.add(cube.root, home.root, sun, dust.points)
   scene.add(root)
 
+  const noise = cubeSound(world.sound)
+  cube.onBlink = () => noise.blink()
+  home.onAim = () => world.sound.play('tick', { level: 0.5 })
+
   const stage: Stage = {
     reticle: null,
     update({ dt, time, input, eye, gaze }) {
       cube.update(dt, eye)
       dust.update(time)
+      noise.update(dt)
       home.update(dt, eye, gaze, true)
       stage.reticle = gaze.y < -0.45 ? { onTarget: home.aimed, distance: 1.8 } : null
       return input.back || (home.aimed && input.select) ? 'hub' : null

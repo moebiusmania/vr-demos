@@ -10,6 +10,7 @@ export class CubeToy {
   readonly root = new Group()
   /** 0 calm, 1 arms up and hopping. */
   joy = 0
+  onBlink: (() => void) | null = null
   private readonly body: Object3D
   private readonly pupils: Object3D[]
   private readonly arms: Object3D[]
@@ -66,6 +67,7 @@ export class CubeToy {
     for (const pupil of this.pupils) pupil.rotation.set(-this.look.pitch, this.look.yaw, 0)
 
     const t = this.clock - this.blinkAt
+    if (t > 0 && t <= dt) this.onBlink?.()
     if (t > 0.24) this.blinkAt = this.clock + 1.6 + Math.random() * 3.4
     const shut = t > 0 ? Math.sin(Math.min(1, t / 0.24) * Math.PI) : 0
     for (const { lid, rest } of this.lids) lid.quaternion.copy(rest).multiply(this.turn.setFromAxisAngle(X, shut * 1.95))
@@ -180,6 +182,7 @@ const AIM = Math.cos(0.25) // looking within this angle of the token's middle co
 export class HomeToken {
   readonly root = new Group()
   aimed = false
+  onAim: (() => void) | null = null
   private readonly model: Object3D
   private readonly shadow = contactShadow(0.46, 0.5)
   private readonly toward = new Vector3()
@@ -198,7 +201,9 @@ export class HomeToken {
 
   /** visible: hide it while nobody is looking down, so it never gets in the way. */
   update(dt: number, eye: Vector3, gaze: Vector3, visible: boolean): void {
+    const before = this.aimed
     this.aimed = visible && this.toward.copy(this.root.position).sub(eye).normalize().dot(gaze) > AIM
+    if (this.aimed && !before) this.onAim?.()
     this.shown = ease(this.shown, visible ? 1 : 0, 10, dt)
     this.lift = ease(this.lift, this.aimed ? 1 : 0, 12, dt)
     this.root.visible = this.shown > 0.02

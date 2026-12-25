@@ -386,6 +386,17 @@ describe('Sound', () => {
     sound.wake()
     expect(context.resumed).toBe(calls) // nothing to do while it runs
   })
+  test('a press brings the sound back', () => {
+    const doc = page()
+    g.document = doc
+    g.AudioContext = FakeContext
+    Sound.open()
+    for (const press of ['pointerup', 'keydown']) {
+      FakeContext.last.state = 'interrupted'
+      doc.dispatchEvent(new Event(press))
+      expect(FakeContext.last.state).toBe('running')
+    }
+  })
   test('does not catch up on music that was missed', () => {
     g.document = page()
     g.AudioContext = FakeContext

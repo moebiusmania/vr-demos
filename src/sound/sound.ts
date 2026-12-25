@@ -76,6 +76,7 @@ export class Sound implements Air {
         if (document.visibilityState === 'hidden') sound.sleep()
         else sound.wake()
       })
+      for (const press of ['pointerup', 'keydown']) document.addEventListener(press, () => sound.wake())
       return sound
     } catch {
       return new Sound(null)
