@@ -50,6 +50,8 @@ function knock(out: Float32Array, hz: number, seconds: number, level = 1, from =
   for (const [ratio, part] of [[1, 1], [1.52, 0.55], [2.73, 0.3], [4.1, 0.12]]) ring(out, hz * ratio, level * part, seconds / ratio ** 0.7, from)
 }
 
+const HUM = 5.8 // s before the hum comes round again
+
 const EFFECT_RECIPES = {
   /** A wooden toy is touched. */
   tick: [0.12, out => knock(out, 1180, 0.07)],
@@ -112,6 +114,26 @@ const EFFECT_RECIPES = {
   bird: [0.16, out => {
     sing(out, t => 3300 + 1300 * Math.sin(Math.PI * t / 0.19), swell(0.14), 0, 0.14)
     sing(out, t => 6600 + 2600 * Math.sin(Math.PI * t / 0.19), t => 0.12 * swell(0.14)(t), 0, 0.14)
+  }],
+  /** Far away, outside: hoo ... hoo-hoo, hooo. */
+  owl: [2.3, (out, random) => {
+    for (const [from, seconds] of [[0, 0.42], [0.86, 0.17], [1.1, 0.2], [1.42, 0.75]]) {
+      const breath = (t: number) => t < seconds ? Math.min(1, t / 0.07, (seconds - t) / 0.16) : 0
+      const hz = (t: number) => 370 * (1 + 0.035 * Math.sin(Math.PI * Math.min(1, t / seconds)))
+      sing(out, hz, breath, from, seconds)
+      sing(out, t => 2 * hz(t), t => 0.09 * breath(t), from, seconds)
+      rustle(out, random, still(480), t => 0.1 * breath(t), 0.4, from)
+    }
+  }],
+  /** The quiet of a big dark room: D and A, each a few tones that drift in and out of step. */
+  hum: [HUM, (out, random) => {
+    for (const [hz, level] of [[146.8, 1], [220, 0.7], [293.7, 0.45], [440, 0.28], [587.3, 0.12], [880, 0.06]]) {
+      const turns = Math.round(hz * HUM) // only whole turns, so that the end runs into the start
+      for (const [beside, part] of [[0, 1], [1, 0.5], [-2, 0.4]]) {
+        const phase = 2 * Math.PI * random(), w = 2 * Math.PI * (turns + beside) / out.length
+        for (let i = 0; i < out.length; i++) out[i] += level * part * Math.sin(w * i + phase)
+      }
+    }
   }],
   /** Wind and rolling, once it has been filtered. Its end runs into its start. */
   hiss: [2.9, (out, random) => {
@@ -188,7 +210,7 @@ function keep(key: string, build: () => Float32Array): Float32Array {
 
 export function wave(name: Effect): Float32Array {
   const [seconds, recipe] = EFFECT_RECIPES[name]
-  return keep(name, () => name === 'hiss' ? make(seconds, recipe) : trim(make(seconds, recipe)))
+  return keep(name, () => name === 'hiss' || name === 'hum' ? make(seconds, recipe) : trim(make(seconds, recipe)))
 }
 
 const APART = 4 // semitones between two computed notes
@@ -203,16 +225,17 @@ export function note(instrument: Instrument, midi: number): { data: Float32Array
   return { data: keep(`${instrument}${base}`, () => trim(voiced(instrument, base))), rate: 2 ** ((midi - base) / 12) }
 }
 
-/** How a small room answers a clap, for the left and the right ear. */
-export function room(): [Float32Array, Float32Array] {
+/** How the bedroom answers a clap, for the left and the right ear. deep: at night, from the floor, it seems endless. */
+export function room(size: 'near' | 'deep'): [Float32Array, Float32Array] {
+  const [wait, seconds, soak] = size === 'near' ? [0.007, 0.95, 0.35] : [0.03, 3.2, 1.1]
   const ear = (seed: number) => {
     const random = mulberry32(seed)
-    const out = new Float32Array(Math.round(1.1 * RATE))
+    const out = new Float32Array(Math.round(1.15 * seconds * RATE))
     let soft = 0
-    for (let i = Math.round(0.007 * RATE); i < out.length; i++) {
+    for (let i = Math.round(wait * RATE); i < out.length; i++) {
       const t = i / RATE
-      const dull = 0.55 * Math.exp(-t / 0.35) + 0.06 // cloth and carpet swallow the high tones first
-      soft += dull * ((random() * 2 - 1) * Math.exp(-6.9 * t / 0.95) - soft)
+      const dull = 0.55 * Math.exp(-t / soak) + 0.06 // cloth and carpet swallow the high tones first
+      soft += dull * ((random() * 2 - 1) * Math.exp(-6.9 * t / seconds) - soft)
       out[i] = soft
     }
     return out

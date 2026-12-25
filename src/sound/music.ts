@@ -17,6 +17,10 @@ function voice(notes: typeof MELODY, instrument: Instrument, level: number, shif
   return notes.map(n => ({ beat: n.beat, instrument, midi: n.midi + shift, level: level * lean(n.beat), from: 0 }))
 }
 
+/** Every note comes back twice, softer each time, as if the dark answered. */
+const answered = (hits: Hit[]) => [[0, 1], [0.75, 0.38], [1.5, 0.15]]
+  .flatMap(([later, part]) => hits.map(h => ({ ...h, beat: h.beat + later, level: h.level * part })))
+
 /** The same knock every so many beats, from the second round on. */
 function drum(instrument: Instrument, first: number, every: number, level: number): Hit[] {
   return Array.from({ length: TUNE_BEATS / every }, (_, i) => ({ beat: first + i * every, instrument, midi: 60, level, from: 1 }))
@@ -30,13 +34,13 @@ const SCORES: Record<Score, Arrangement> = {
   ride: {
     bpm: 128, rounds: 3, rest: 0,
     hits: [
-      ...voice(MELODY, 'piano', 0.8), ...voice(BASS, 'pluck', 0.8),
-      ...drum('block', 1, 2, 0.4), ...drum('shaker', 0, 1, 0.22), ...drum('shaker', 0.5, 1, 0.4),
+      ...voice(MELODY, 'piano', 0.48), ...voice(BASS, 'pluck', 0.48),
+      ...drum('block', 1, 2, 0.2), ...drum('shaker', 0, 1, 0.12), ...drum('shaker', 0.5, 1, 0.2),
     ],
   },
   labyrinth: {
-    bpm: 56, rounds: Infinity, rest: 12,
-    hits: [...voice(MELODY.filter(onBeat(2)), 'box', 0.7, -12), ...voice(BASS.filter(onBeat(4)), 'pluck', 0.45)],
+    bpm: 50, rounds: Infinity, rest: 12,
+    hits: [...answered(voice(MELODY.filter(onBeat(2)), 'box', 0.7, -12)), ...voice(BASS.filter(onBeat(4)), 'pluck', 0.45)],
   },
 }
 for (const { hits } of Object.values(SCORES)) hits.sort((a, b) => a.beat - b.beat)
@@ -74,13 +78,13 @@ const phrase = (instrument: Instrument, level: number, notes: [at: number, midi:
 
 /** Three pick-ups and up the chord: the train is back. */
 export const FANFARE = [
-  ...phrase('piano', 1, [[0, 81], [0.14, 81], [0.28, 81], [0.42, 86], [0.7, 90], [0.98, 86], [1.12, 93]]),
-  ...phrase('glock', 0.6, [[0.42, 90], [1.12, 86], [1.12, 90]]),
-  ...phrase('pluck', 0.9, [[0.42, 62], [0.7, 69], [1.12, 62], [1.12, 74]]),
+  ...phrase('piano', 0.5, [[0, 81], [0.14, 81], [0.28, 81], [0.42, 86], [0.7, 90], [0.98, 86], [1.12, 93]]),
+  ...phrase('glock', 0.3, [[0.42, 90], [1.12, 86], [1.12, 90]]),
+  ...phrase('pluck', 0.45, [[0.42, 62], [0.7, 69], [1.12, 62], [1.12, 74]]),
 ].sort((a, b) => a.at - b.at)
 
 /** The star is found. */
-export const JINGLE = phrase('box', 0.5, [[0, 74], [0.09, 78], [0.18, 81], [0.27, 86], [0.36, 90], [0.45, 93], [0.75, 86], [0.75, 98]])
+export const JINGLE = phrase('box', 0.35, [[0, 74], [0.09, 78], [0.18, 81], [0.27, 86], [0.36, 90], [0.45, 93], [0.75, 86], [0.75, 98]])
 
 /** Somebody pressed: here we go. */
 export const CHIME = phrase('box', 0.8, [[0, 81], [0.13, 86], [0.26, 90]])

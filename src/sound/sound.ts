@@ -1,13 +1,14 @@
 import { Matrix4, Vector3 } from 'three'
 import { CHIME, Music, type Due, type Score } from './music'
-import type { Air, Hiss, Hit, Spot } from './places'
+import type { Air, Hit, Loop, Spot } from './places'
 import { note, RATE, room, wave, type Effect } from './waves'
 
 const FADE_IN = 0.75, FADE_OUT = 0.4 // s, as the circle opens and closes
 const AHEAD = 0.5 // s of notes handed over early, so that a slow frame cannot delay one
 const SWITCH = 0.15 // s to let go of one piece of music for the next
-const SETTLE = 0.1 // s between two changes of a hiss
-const MUSIC = 0.14, PHRASE = 0.28, ECHO = 0.22 // levels
+const SETTLE = 0.1 // s between two changes of a loop
+const MUSIC = 0.14, PHRASE = 0.28 // levels
+const ECHO = { near: 0.22, deep: 0.7 }
 const SPREAD = 1.2 // how fast sounds get quieter with distance
 
 interface Placed { panner: PannerNode; at: Vector3 }
@@ -26,11 +27,13 @@ function glide(param: AudioParam, value: number, now: number, seconds: number): 
  */
 export class Sound implements Air {
   private readonly buffers = new Map<Float32Array, AudioBuffer>()
-  /** The way out for everything, and the room that answers it. */
-  private readonly out: { limiter: AudioNode; echo: AudioNode } | null = null
+  /** The way out for everything. */
+  private readonly limiter: AudioNode | null = null
+  /** The room that answers, in the two sizes it seems to have. */
+  private readonly echoes: { near?: AudioNode; deep?: AudioNode } = {}
   private place: GainNode | null = null
   private placed: Placed[] = []
-  private hisses: AudioBufferSourceNode[] = []
+  private loops: AudioBufferSourceNode[] = []
   private tune: { music: Music; volume: GainNode } | null = null
   private left: { place: GainNode; at: number }[] = []
   private readonly view = new Matrix4()
@@ -45,16 +48,23 @@ export class Sound implements Air {
     limiter.attack.value = 0.002
     limiter.release.value = 0.15
     limiter.connect(context.destination)
-    const echo = context.createConvolver()
-    const answer = room()
-    const buffer = context.createBuffer(2, answer[0].length, RATE)
-    answer.forEach((ear, i) => buffer.getChannelData(i).set(ear))
-    echo.buffer = buffer
-    const amount = context.createGain()
-    amount.gain.value = ECHO
-    amount.connect(echo).connect(limiter)
-    this.out = { limiter, echo: amount }
+    this.limiter = limiter
     this.place = this.newPlace()
+  }
+
+  /** Made when it is first needed: the deep one takes a moment, and only the labyrinth has it. */
+  private echo(size: 'near' | 'deep'): AudioNode {
+    const context = this.context!
+    return this.echoes[size] ??= (() => {
+      const amount = context.createGain(), echo = context.createConvolver()
+      const answer = room(size)
+      const buffer = context.createBuffer(2, answer[0].length, RATE)
+      answer.forEach((ear, i) => buffer.getChannelData(i).set(ear))
+      echo.buffer = buffer
+      amount.gain.value = ECHO[size]
+      amount.connect(echo).connect(this.limiter!)
+      return amount
+    })()
   }
 
   /** Call this inside a tap: browsers allow no sound before one. */
@@ -85,14 +95,14 @@ export class Sound implements Air {
   private newPlace(): GainNode {
     const place = this.context!.createGain()
     place.gain.value = 0
-    place.connect(this.out!.limiter)
-    place.connect(this.out!.echo)
+    place.connect(this.limiter!)
     return place
   }
 
   /** The place is ready: let it be heard, and start its music. */
   enter(score: Score | null): void {
     if (!this.context || !this.place) return
+    this.place.connect(this.echo(score === 'labyrinth' ? 'deep' : 'near'))
     glide(this.place.gain, 1, this.context.currentTime, FADE_IN)
     this.music(score, FADE_IN / 2)
   }
@@ -102,11 +112,11 @@ export class Sound implements Air {
     if (!this.context || !this.place) return
     const now = this.context.currentTime
     glide(this.place.gain, 0, now, FADE_OUT)
-    for (const hiss of this.hisses) hiss.stop(now + FADE_OUT)
+    for (const loop of this.loops) loop.stop(now + FADE_OUT)
     this.left.push({ place: this.place, at: now + FADE_OUT })
     this.place = this.newPlace()
     this.placed = []
-    this.hisses = []
+    this.loops = []
     this.tune = null
   }
 
@@ -128,12 +138,12 @@ export class Sound implements Air {
 
   /** Something the app says itself, heard while places change. */
   signal(name: Effect | 'chime', level = 1): void {
-    if (!this.context || !this.out) return
-    const { context, out } = this
+    if (!this.context || !this.limiter) return
+    const { context } = this
     const volume = context.createGain()
     volume.gain.value = level
-    volume.connect(out.limiter)
-    volume.connect(out.echo)
+    volume.connect(this.limiter)
+    volume.connect(this.echo('near'))
     if (name === 'chime') for (const n of CHIME) this.sing(n, context.currentTime + n.at, volume)
     else this.start(wave(name), 1, 1, context.currentTime, volume)
   }
@@ -159,17 +169,17 @@ export class Sound implements Air {
     this.tune = { music: new Music(score, now + wait), volume }
   }
 
-  hiss(kind: 'lowpass' | 'bandpass'): Hiss {
+  loop(name: 'hiss' | 'hum', kind: 'lowpass' | 'bandpass'): Loop {
     if (!this.context || !this.place) return { set() {} }
     const { context } = this
     const source = context.createBufferSource(), filter = context.createBiquadFilter(), volume = context.createGain()
-    source.buffer = this.buffer(wave('hiss'))
+    source.buffer = this.buffer(wave(name))
     source.loop = true
     filter.type = kind
     volume.gain.value = 0
     source.connect(filter).connect(volume).connect(this.place)
     source.start()
-    this.hisses.push(source)
+    this.loops.push(source)
     let next = 0
     return {
       set: (level, hz) => {

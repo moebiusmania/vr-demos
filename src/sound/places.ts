@@ -17,7 +17,8 @@ export interface Spot {
   note(note: Omit<Due, 'at'>): void
 }
 
-export interface Hiss { set(level: number, hz: number): void }
+/** A sound without an end. hz: where its filter sits; higher is brighter. */
+export interface Loop { set(level: number, hz: number): void }
 
 /** What a place can do with sound. All of it ends when the visitor leaves. */
 export interface Air {
@@ -25,7 +26,7 @@ export interface Air {
   phrase(notes: Due[]): void
   /** reach: m within which it is at its full level. */
   spot(at: Vector3, reach: number): Spot
-  hiss(kind: 'lowpass' | 'bandpass'): Hiss
+  loop(name: 'hiss' | 'hum', filter: 'lowpass' | 'bandpass'): Loop
   /** wait: s of silence first. */
   music(score: Score | null, wait?: number): void
 }
@@ -114,24 +115,24 @@ const TOP_SPEED = 13 // m/s
 const AXLES = 1.56 // m between the two axles of a car
 
 export function rideSound(air: Air) {
-  const rolling = air.hiss('lowpass'), wind = air.hiss('bandpass')
+  const rolling = air.loop('hiss', 'lowpass'), wind = air.loop('hiss', 'bandpass')
   const joint = new Every(2.4), tooth = new Every(0.42)
   return {
     depart(): void {
-      air.play('whistle', { level: 0.26 })
+      air.play('whistle', { level: 0.13 })
       air.music('ride')
     },
     /** speed: m/s. climb: how steeply the track points up, -1 to 1. step: m since the last frame. */
     update({ speed, climb, step }: { speed: number; climb: number; step: number }): void {
       const pace = Math.min(1, speed / TOP_SPEED)
-      rolling.set(0.5 * Math.sqrt(pace), 160 + 500 * pace)
-      wind.set(0.75 * pace ** 2, 420 + 900 * pace)
+      rolling.set(0.22 * Math.sqrt(pace), 160 + 500 * pace)
+      wind.set(0.3 * pace ** 2, 420 + 900 * pace)
       if (joint.count(step)) {
-        const level = 0.22 + 0.3 * pace
+        const level = 0.12 + 0.14 * pace
         air.play('clack', { level, pitch: about(1) })
         air.play('clack', { level: 0.8 * level, pitch: about(1.12), delay: AXLES / Math.max(speed, 1) })
       }
-      if (climb > 0.15 && tooth.count(step)) air.play('ratchet', { level: 0.24, pitch: about(1, 0.03) })
+      if (climb > 0.15 && tooth.count(step)) air.play('ratchet', { level: 0.13, pitch: about(1, 0.03) })
     },
     arrive(): void {
       air.phrase(FANFARE)
@@ -144,18 +145,27 @@ const SPARKLES = [86, 88, 90, 93, 95, 98] // D major without its half steps, hig
 
 export function labyrinthSound(air: Air, star: Vector3, window: Vector3) {
   const goal = air.spot(star, 2.5), outside = air.spot(window, 10)
-  const twinkle = new Sometimes(0.25, 0.8), chirp = new Sometimes(0.5, 2.2)
+  const corner = air.spot(new Vector3(window.x, window.y, -window.z / 4), 7)
+  const quiet = air.loop('hum', 'lowpass'), breeze = air.loop('hiss', 'lowpass')
+  const twinkle = new Sometimes(0.25, 0.8), chirp = new Sometimes(0.6, 2.6), call = new Sometimes(14, 34)
   const foot = new Every(0.75)
-  let left = false
+  let left = false, clock = 0
   return {
     /** walked: m since the last frame. */
     update(dt: number, walked: number): void {
+      // Two slow waves that never line up, so that the night does not repeat itself.
+      clock += dt
+      const tide = 0.5 + 0.3 * Math.sin(clock / 2.7) + 0.2 * Math.sin(clock / 4.3)
+      const gust = 0.5 + 0.3 * Math.sin(clock / 3.9 + 2) + 0.2 * Math.sin(clock / 1.9)
+      quiet.set(0.022 + 0.026 * tide, 320 + 520 * tide)
+      breeze.set(0.014 + 0.04 * gust, 220 + 420 * gust)
+      if (call.due(dt)) outside.play('owl', { level: 0.085, pitch: about(1, 0.03) })
       if (foot.count(walked)) {
         left = !left
-        air.play('step', { level: 0.34, pitch: about(left ? 0.94 : 1.06, 0.04) })
+        air.play('step', { level: 0.22, pitch: about(left ? 0.94 : 1.06, 0.04) })
       }
-      if (twinkle.due(dt)) goal.note({ instrument: 'box', midi: SPARKLES[Math.floor(Math.random() * SPARKLES.length)], level: 0.17 + 0.13 * Math.random() })
-      if (chirp.due(dt)) outside.play('cricket', { level: 0.09 + 0.05 * Math.random(), pitch: about(1, 0.03) })
+      if (twinkle.due(dt)) goal.note({ instrument: 'box', midi: SPARKLES[Math.floor(Math.random() * SPARKLES.length)], level: 0.11 + 0.09 * Math.random() })
+      if (chirp.due(dt)) (Math.random() < 0.5 ? outside : corner).play('cricket', { level: 0.07 + 0.05 * Math.random(), pitch: about(1, 0.03) })
     },
     win(): void {
       air.phrase(JINGLE)

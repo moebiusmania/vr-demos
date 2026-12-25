@@ -72,10 +72,18 @@ describe('music', () => {
     expect(again.midi).toBe(hub[0].midi)
   })
   test('the labyrinth is sparse and lower', () => {
-    const perBeat = (score: Score, bpm: number) => hear(score, TUNE_BEATS * 60 / bpm, 0.25).length / TUNE_BEATS
-    expect(perBeat('labyrinth', 56)).toBeLessThan(perBeat('hub', 100) / 2)
+    const perBeat = (score: Score, bpm: number) => hear(score, TUNE_BEATS * 60 / bpm, 0.25).filter(n => n.level > 0.3).length / TUNE_BEATS
+    expect(perBeat('labyrinth', 50)).toBeLessThan(perBeat('hub', 100) / 2)
     const top = (score: Score) => Math.max(...hear(score, 60, 0.25).map(n => n.midi))
     expect(top('labyrinth')).toBeLessThanOrEqual(top('hub') - 12)
+  })
+  test('in the labyrinth every note comes back softer, as from far away', () => {
+    const notes = hear('labyrinth', 30, 0.25)
+    const [first] = notes
+    const answers = notes.filter(n => n.midi === first.midi && n.at > first.at && n.at < first.at + 2)
+    expect(answers).toHaveLength(2)
+    expect(answers[0].level).toBeLessThan(first.level / 2)
+    expect(answers[1].level).toBeLessThan(answers[0].level / 2)
   })
   test('flourishes are short and start at once', () => {
     for (const phrase of [FANFARE, JINGLE, CHIME]) {
@@ -109,14 +117,14 @@ describe('waves', () => {
       expect(data.every(Number.isFinite)).toBe(true)
       expect(peak(data)).toBeGreaterThan(0.2)
       expect(peak(data)).toBeLessThanOrEqual(1)
+      if (name === 'hiss' || name === 'hum') return // these go round and round, see below
       expect(data.length / RATE).toBeLessThan(3)
-      if (name === 'hiss') return // it goes round and round, see below
       expect(Math.abs(data[0])).toBeLessThan(0.02) // or it would start or end with a click
       expect(Math.abs(data[data.length - 1])).toBeLessThan(0.02)
     })
   }
-  test('the hiss has no seam', () => {
-    const hiss = wave('hiss')
+  test.each(['hiss', 'hum'] as const)('the %s has no seam', name => {
+    const hiss = wave(name)
     const steps = hiss.map((v, i) => Math.abs(v - hiss[(i + 1) % hiss.length]))
     expect(steps[steps.length - 1]).toBeLessThanOrEqual(steps.slice(0, -1).reduce((a, b) => Math.max(a, b)))
     const power = (from: number) => Math.sqrt(hiss.slice(from, from + 4000).reduce((sum, v) => sum + v * v, 0) / 4000)
@@ -140,22 +148,29 @@ describe('waves', () => {
     expect(note('box', 81).data === note('box', 80).data).toBe(true) // the same sound, played faster
   })
   test('the room echoes differently in each ear, and dies away', () => {
-    const [left, right] = room()
+    const [left, right] = room('near')
     expect(left.every((v, i) => v === right[i])).toBe(false)
     expect(peak(left.subarray(left.length - 1000))).toBeLessThan(0.02 * peak(left))
+  })
+  test('the night echoes for much longer', () => {
+    const lasting = (ear: Float32Array) => {
+      const heard = 0.1 * peak(ear)
+      return ear.findLastIndex(v => Math.abs(v) > heard)
+    }
+    expect(lasting(room('deep')[0])).toBeGreaterThan(2 * lasting(room('near')[0]))
   })
 })
 
 /** Writes down what a place asks for, in place of playing it. */
 function listener() {
   const heard: string[] = []
-  const hisses: { kind: string; level: number }[] = []
+  const hisses: { name: string; level: number }[] = []
   const air: Air = {
     play: name => { heard.push(name) },
     phrase: notes => { heard.push(notes === FANFARE ? 'fanfare' : notes === JINGLE ? 'jingle' : 'phrase') },
     spot: () => ({ move() {}, play: name => { heard.push(name) }, note: () => { heard.push('twinkle') } }),
-    hiss: kind => {
-      const hiss = { kind: kind as string, level: 0 }
+    loop: name => {
+      const hiss = { name: name as string, level: 0 }
       hisses.push(hiss)
       return { set: level => { hiss.level = level } }
     },
@@ -253,6 +268,22 @@ describe('places', () => {
     maze.win()
     expect(count('jingle')).toBe(1)
   })
+  test('the night in the labyrinth breathes, and an owl calls now and then', () => {
+    const { air, count, hisses } = listener()
+    const maze = labyrinthSound(air, new Vector3(19, 1.4, 19), new Vector3(26, 4, 26))
+    expect(hisses.map(h => h.name).sort()).toEqual(['hiss', 'hum'])
+    const levels: number[][] = [[], []]
+    for (let i = 0; i < 240 * 30; i++) {
+      maze.update(1 / 30, 0)
+      hisses.forEach((h, k) => levels[k].push(h.level))
+    }
+    for (const heard of levels) {
+      expect(Math.min(...heard)).toBeGreaterThan(0) // never a hole
+      expect(Math.max(...heard) / Math.min(...heard)).toBeGreaterThan(1.5) // and never flat
+    }
+    expect(count('owl')).toBeGreaterThanOrEqual(4)
+    expect(count('owl')).toBeLessThanOrEqual(20)
+  })
 })
 
 const g = globalThis as Record<string, unknown>
@@ -298,7 +329,9 @@ function useEverything(sound: Sound): void {
   spot.move(new Vector3())
   spot.play('clack')
   spot.note({ instrument: 'box', midi: 81, level: 1 })
-  sound.hiss('lowpass').set(0.5, 400)
+  sound.loop('hiss', 'lowpass').set(0.5, 400)
+  sound.loop('hum', 'lowpass').set(0.5, 400)
+  sound.enter('labyrinth')
   sound.music('ride', 1)
   sound.music(null)
   sound.update(new Matrix4())
