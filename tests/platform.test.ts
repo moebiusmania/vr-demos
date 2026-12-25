@@ -1,81 +1,69 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { requestOrientationPermission, lockLandscape } from '../src/platform/orientation'
 import { enterFullscreen } from '../src/platform/fullscreen'
-import { startExperience } from '../src/platform/start'
+import { lockLandscape, requestMotion } from '../src/platform/orientation'
+import { requestEverything } from '../src/platform/start'
 
 const g = globalThis as Record<string, unknown>
-const saved = { DOE: g.DeviceOrientationEvent, screen: g.screen, document: g.document }
+const saved = { DeviceOrientationEvent: g.DeviceOrientationEvent, screen: g.screen }
+afterEach(() => { Object.assign(g, saved) })
 
-afterEach(() => {
-  g.DeviceOrientationEvent = saved.DOE
-  g.screen = saved.screen
-  g.document = saved.document
-})
+const fails = async () => { throw new Error('not allowed') }
 
-describe('requestOrientationPermission', () => {
-  test('granted when API absent (Android/desktop)', async () => {
+describe('requestMotion', () => {
+  test('is granted where there is nothing to ask', async () => {
     g.DeviceOrientationEvent = undefined
-    expect(await requestOrientationPermission()).toBe('granted')
-  })
-  test('granted when no requestPermission method', async () => {
+    expect(await requestMotion()).toBe('granted')
     g.DeviceOrientationEvent = class {}
-    expect(await requestOrientationPermission()).toBe('granted')
+    expect(await requestMotion()).toBe('granted')
   })
-  test('passes through iOS granted', async () => {
+  test('passes on the iOS answer, and treats an error as a no', async () => {
     g.DeviceOrientationEvent = { requestPermission: async () => 'granted' }
-    expect(await requestOrientationPermission()).toBe('granted')
-  })
-  test('passes through iOS denied', async () => {
+    expect(await requestMotion()).toBe('granted')
     g.DeviceOrientationEvent = { requestPermission: async () => 'denied' }
-    expect(await requestOrientationPermission()).toBe('denied')
-  })
-  test('denied when requestPermission throws', async () => {
-    g.DeviceOrientationEvent = { requestPermission: async () => { throw new Error('no gesture') } }
-    expect(await requestOrientationPermission()).toBe('denied')
+    expect(await requestMotion()).toBe('denied')
+    g.DeviceOrientationEvent = { requestPermission: fails }
+    expect(await requestMotion()).toBe('denied')
   })
 })
 
 describe('enterFullscreen', () => {
-  test('false when API absent', async () => {
-    expect(await enterFullscreen({} as Element)).toBe(false)
-  })
-  test('uses standard API', async () => {
+  test('uses the standard API or the WebKit prefix', async () => {
     expect(await enterFullscreen({ requestFullscreen: async () => {} } as unknown as Element)).toBe(true)
+    expect(await enterFullscreen({ webkitRequestFullscreen: () => {} } as unknown as Element)).toBe(true)
   })
-  test('falls back to webkit prefix', async () => {
-    let called = false
-    const el = { webkitRequestFullscreen: () => { called = true } } as unknown as Element
-    expect(await enterFullscreen(el)).toBe(true)
-    expect(called).toBe(true)
-  })
-  test('false when request rejects', async () => {
-    const el = { requestFullscreen: async () => { throw new Error('nope') } } as unknown as Element
-    expect(await enterFullscreen(el)).toBe(false)
+  test('is false, not an error, when missing or refused', async () => {
+    expect(await enterFullscreen({} as Element)).toBe(false)
+    expect(await enterFullscreen({ requestFullscreen: fails } as unknown as Element)).toBe(false)
   })
 })
 
 describe('lockLandscape', () => {
-  test('false when screen.orientation absent', async () => {
+  test('is false when missing or refused', async () => {
     g.screen = {}
     expect(await lockLandscape()).toBe(false)
-  })
-  test('false when lock rejects', async () => {
-    g.screen = { orientation: { lock: async () => { throw new Error('NotSupportedError') } } }
+    g.screen = { orientation: { lock: fails } }
     expect(await lockLandscape()).toBe(false)
   })
-  test('true when lock resolves with landscape', async () => {
-    let arg = ''
-    g.screen = { orientation: { lock: async (o: string) => { arg = o } } }
+  test('asks for landscape', async () => {
+    const asked: string[] = []
+    g.screen = { orientation: { lock: async (to: string) => { asked.push(to) } } }
     expect(await lockLandscape()).toBe(true)
-    expect(arg).toBe('landscape')
+    expect(asked).toEqual(['landscape'])
   })
 })
 
-describe('startExperience', () => {
-  test('aggregates results and never throws', async () => {
+describe('requestEverything', () => {
+  test('asks for motion first, then fullscreen, then landscape', async () => {
+    const order: string[] = []
+    g.DeviceOrientationEvent = { requestPermission: async () => { order.push('motion'); return 'granted' } }
+    g.screen = { orientation: { lock: async () => { order.push('landscape') } } }
+    const el = { requestFullscreen: async () => { order.push('fullscreen') } } as unknown as Element
+    expect(await requestEverything(el)).toEqual({ motion: 'granted', fullscreen: true, landscape: true })
+    expect(order).toEqual(['motion', 'fullscreen', 'landscape'])
+  })
+  test('carries on when everything is refused', async () => {
     g.DeviceOrientationEvent = { requestPermission: async () => 'denied' }
     g.screen = {}
-    const res = await startExperience({} as Element)
-    expect(res).toEqual({ orientation: 'denied', fullscreen: false, locked: false })
+    expect(await requestEverything({} as Element)).toEqual({ motion: 'denied', fullscreen: false, landscape: false })
   })
 })

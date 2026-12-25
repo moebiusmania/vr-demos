@@ -1,48 +1,34 @@
-import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// GitHub Pages project sites live under /<repo>/; the workflow passes that prefix as BASE_PATH.
-const base = `${process.env.BASE_PATH ?? ''}/`
-
 export default defineConfig({
-  base,
+  // GitHub Pages serves project sites under /<repo>/; the workflow passes that prefix.
+  base: `${process.env.BASE_PATH ?? ''}/`,
   server: { host: true },
-  build: {
-    rollupOptions: {
-      input: {
-        main: resolve(import.meta.dirname, 'index.html'),
-        'spinning-cube': resolve(import.meta.dirname, 'demos/spinning-cube/index.html'),
-        maze: resolve(import.meta.dirname, 'demos/maze/index.html'),
-        // Throwaway: tests whether the iOS gyro permission survives a page load. Remove with probe/.
-        probe: resolve(import.meta.dirname, 'probe/index.html'),
-      },
-    },
-  },
+  build: { chunkSizeWarningLimit: 1600 }, // A-Frame and three.js are most of the bundle
   plugins: [
-    basicSsl(),
+    basicSsl(), // phones only expose motion sensors to secure pages
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
       manifest: {
         name: 'VR Demos',
         short_name: 'VR Demos',
-        description: 'Stereoscopic VR demos for Cardboard',
+        description: 'Toy-sized VR demos for an iPhone in a cardboard viewer',
         display: 'fullscreen',
         display_override: ['fullscreen', 'standalone'],
         orientation: 'landscape',
-        background_color: '#000000',
-        theme_color: '#000000',
+        background_color: '#2a1436',
+        theme_color: '#2a1436',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      // The manifest cannot control caching; the service worker does. Network first, so a
-      // reload always gets the latest deploy; the cache is only the offline fallback.
       workbox: {
+        // Nothing is downloaded in advance. Network first, so a reload always gets the latest
+        // deploy; the cache only answers when the network fails or takes over 3 seconds.
         globPatterns: [],
         navigateFallback: null,
         runtimeCaching: [
@@ -52,6 +38,7 @@ export default defineConfig({
             options: {
               cacheName: 'app',
               networkTimeoutSeconds: 3,
+              matchOptions: { ignoreSearch: true }, // so ?demo= links open offline too
               fetchOptions: { cache: 'no-cache' }, // revalidate past GitHub Pages' max-age
             },
           },

@@ -1,0 +1,83 @@
+import { DPAD, readMove, type Move, type PadLike } from './move'
+
+export interface Input {
+  move: Move
+  /** A stick, directional pad or arrow key just went left (-1) or right (1). */
+  flick: number
+  /** Pressed this frame: any other gamepad button, a tap, a click, Enter or Space. */
+  select: boolean
+  /** Pressed this frame: B, the menu button, Escape or Backspace. */
+  back: boolean
+}
+
+const BACK_BUTTONS = [1, 9] // B or circle, and menu
+const DIRECTIONS = Object.values(DPAD)
+const NO_KEYS: ReadonlySet<string> = new Set()
+const HOLD_MS = 220 // a touch longer than this walks; shorter is a tap
+const DRAG_PX = 14 // a touch that moves further than this is looking around, not pressing
+
+/** Folds keyboard, gamepad and touch into one per-frame reading. */
+export class Controls {
+  private readonly keys = new Set<string>()
+  private readonly held = new Set<number>()
+  private touch: { x: number; y: number; at: number; dragged: boolean } | null = null
+  /** Presses since the last frame, so that even the shortest one counts. */
+  private pending = { select: false, back: false, flick: 0 }
+  private leaning = 0
+
+  constructor(surface: HTMLElement) {
+    window.addEventListener('keydown', e => {
+      if (!e.repeat) {
+        if (e.code === 'Enter' || e.code === 'Space') this.pending.select = true
+        if (e.code === 'Escape' || e.code === 'Backspace') this.pending.back = true
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.pending.flick = -1
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') this.pending.flick = 1
+      }
+      this.keys.add(e.code)
+    })
+    window.addEventListener('keyup', e => this.keys.delete(e.code))
+    window.addEventListener('blur', () => {
+      this.keys.clear()
+      this.touch = null
+    })
+    surface.addEventListener('pointerdown', e => {
+      if (e.isPrimary) this.touch = { x: e.clientX, y: e.clientY, at: performance.now(), dragged: false }
+    })
+    window.addEventListener('pointermove', e => {
+      const t = this.touch
+      if (t && e.isPrimary && Math.hypot(e.clientX - t.x, e.clientY - t.y) > DRAG_PX) t.dragged = true
+    })
+    window.addEventListener('pointerup', e => {
+      if (!e.isPrimary) return
+      const t = this.touch
+      if (t && !t.dragged && performance.now() - t.at < HOLD_MS) this.pending.select = true
+      this.touch = null
+    })
+    window.addEventListener('pointercancel', () => { this.touch = null })
+    // A long press must walk, not open the browser's callout menu.
+    surface.addEventListener('contextmenu', e => e.preventDefault())
+  }
+
+  /** Call once per frame. */
+  read(pads: readonly (PadLike | null)[] = navigator.getGamepads?.() ?? []): Input {
+    const pad = pads.find(p => p?.connected)
+    let { select, back, flick } = this.pending
+    this.pending = { select: false, back: false, flick: 0 }
+    pad?.buttons.forEach((button, i) => {
+      if (button.pressed && !this.held.has(i)) {
+        if (BACK_BUTTONS.includes(i)) back = true
+        else if (!DIRECTIONS.includes(i)) select = true
+      }
+      if (button.pressed) this.held.add(i)
+      else this.held.delete(i)
+    })
+
+    const t = this.touch
+    const move = readMove(this.keys, pads, !!t && !t.dragged && performance.now() - t.at >= HOLD_MS)
+    const { strafe } = readMove(NO_KEYS, pads, false)
+    const lean = Math.abs(strafe) > 0.5 ? Math.sign(strafe) : 0
+    if (lean && lean !== this.leaning) flick = lean
+    this.leaning = lean
+    return { move, flick, select, back }
+  }
+}

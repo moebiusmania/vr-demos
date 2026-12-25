@@ -1,19 +1,17 @@
 import { enterFullscreen } from './fullscreen'
+import { lockLandscape, requestMotion, type Permission } from './orientation'
 import { keepScreenAwake } from './wakelock'
-import { lockLandscape, requestOrientationPermission } from './orientation'
 
-export interface StartResult {
-  orientation: 'granted' | 'denied'
-  fullscreen: boolean
-  locked: boolean
-}
+export interface StartResult { motion: Permission; fullscreen: boolean; landscape: boolean }
 
-/** Call from a user gesture (tap). Orientation permission first: iOS requires the gesture to be fresh. */
-export async function startExperience(el?: Element): Promise<StartResult> {
-  const orientation = await requestOrientationPermission()
+/**
+ * Everything the browser has to be asked for, from one tap. Motion goes first because iOS
+ * only accepts it while the tap is fresh; the landscape lock usually needs fullscreen first.
+ */
+export async function requestEverything(el: Element): Promise<StartResult> {
+  const motion = await requestMotion()
   void keepScreenAwake()
   const fullscreen = await enterFullscreen(el)
-  // Orientation lock generally requires fullscreen first.
-  const locked = await lockLandscape()
-  return { orientation, fullscreen, locked }
+  const landscape = await lockLandscape()
+  return { motion, fullscreen, landscape }
 }

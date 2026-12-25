@@ -1,14 +1,13 @@
-type FullscreenElement = Element & {
-  webkitRequestFullscreen?: () => void | Promise<void>
-}
+type FullscreenElement = Element & { webkitRequestFullscreen?: () => void | Promise<void> }
 
-/** Enter element fullscreen where supported (incl. WebKit prefix). iPhone falls back to standalone PWA. */
-export async function enterFullscreen(el: Element = document.documentElement): Promise<boolean> {
-  const target = el as FullscreenElement
-  const request = target.requestFullscreen ?? target.webkitRequestFullscreen
-  if (typeof request !== 'function') return false
+const requestOf = (el: Element) => (el as FullscreenElement).requestFullscreen ?? (el as FullscreenElement).webkitRequestFullscreen
+
+export const canFullscreen = (el: Element): boolean => typeof requestOf(el) === 'function'
+
+export async function enterFullscreen(el: Element): Promise<boolean> {
   try {
-    await request.call(target)
+    if (!canFullscreen(el)) return false
+    await requestOf(el)!.call(el)
     return true
   } catch {
     return false

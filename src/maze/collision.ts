@@ -1,26 +1,21 @@
-import type { Wall } from './generate'
+import type { Vec2, Wall } from './generate'
 
-export interface Vec2 { x: number; z: number }
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi))
 
-function overlapsWall(p: Vec2, w: Wall, radius: number, half: number): boolean {
-  const minX = Math.min(w.x1, w.x2) - half, maxX = Math.max(w.x1, w.x2) + half
-  const minZ = Math.min(w.z1, w.z2) - half, maxZ = Math.max(w.z1, w.z2) + half
-  const dx = p.x - Math.max(minX, Math.min(p.x, maxX))
-  const dz = p.z - Math.max(minZ, Math.min(p.z, maxZ))
+function touches(p: Vec2, wall: Wall, radius: number, half: number): boolean {
+  const dx = p.x - clamp(p.x, Math.min(wall.x1, wall.x2) - half, Math.max(wall.x1, wall.x2) + half)
+  const dz = p.z - clamp(p.z, Math.min(wall.z1, wall.z2) - half, Math.max(wall.z1, wall.z2) + half)
   return dx * dx + dz * dz < radius * radius
 }
 
-const blocked = (p: Vec2, walls: Wall[], radius: number, half: number) =>
-  walls.some(w => overlapsWall(p, w, radius, half))
-
 /**
- * Move a circle by delta, testing each axis separately so the player slides along walls.
- * Steps must stay below radius + thickness (callers clamp dt) to rule out tunnelling.
+ * Move a circle, testing each axis on its own so it slides along walls instead of sticking.
+ * Callers keep steps shorter than radius + thickness, which rules out jumping through a wall.
  */
-export function moveWithCollision(pos: Vec2, delta: Vec2, walls: Wall[], radius: number, thickness: number): Vec2 {
-  const half = thickness / 2
-  let { x, z } = pos
-  if (delta.x && !blocked({ x: x + delta.x, z }, walls, radius, half)) x += delta.x
-  if (delta.z && !blocked({ x, z: z + delta.z }, walls, radius, half)) z += delta.z
+export function moveWithCollision(from: Vec2, delta: Vec2, walls: Wall[], radius: number, thickness: number): Vec2 {
+  const blocked = (p: Vec2) => walls.some(w => touches(p, w, radius, thickness / 2))
+  let { x, z } = from
+  if (delta.x && !blocked({ x: x + delta.x, z })) x += delta.x
+  if (delta.z && !blocked({ x, z: z + delta.z })) z += delta.z
   return { x, z }
 }

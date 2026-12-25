@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A PWA hosting small VR demos for an iPhone in a Google Cardboard viewer. iOS Safari has no WebXR `immersive-vr`, so side-by-side stereo is rendered by us, not by A-Frame's VR mode. Design rationale lives in `docs/superpowers/specs/`, with matching plans in `docs/superpowers/plans/`.
+A PWA hosting small VR demos for an iPhone in a Google Cardboard viewer. iOS Safari has no WebXR `immersive-vr`, so side-by-side stereo is rendered by us, not by A-Frame's VR mode. You are toy-sized in a child's bedroom, seen at three times of day. `docs/functional-description.md` describes the behaviour.
 
 ## Commands
 
@@ -22,13 +22,20 @@ Use the `caveman` MCP tools and `rtk` whenever they are available, to reduce tok
 
 ## Architecture
 
-**Multi-page app, one HTML page per demo.** `index.html` is the launcher; each demo is `demos/<name>/index.html` plus a `main.ts`. Adding a demo requires three edits: the demo folder, an entry in `build.rollupOptions.input` in `vite.config.ts`, and a link in the root `index.html`. Otherwise it is missing from the production build.
+**One page, one A-Frame scene.** iOS grants motion access per page load, so everything after the start screen happens without navigation. `src/main.ts` runs the start screen, whose tap runs `platform/start.ts` (motion permission first, while the gesture is fresh, then wake lock, fullscreen, landscape), then creates the `Director`.
 
-**Shared shell (`src/`).**
-- `demo-shell.ts` `mountDemo()` — every demo's `main.ts` calls it. It wires the `#start` overlay, whose tap runs `platform/start.ts` (gyro permission → fullscreen → landscape lock, in that order; iOS needs the permission request while the gesture is fresh). It then emits `deviceorientationpermissiongranted` so A-Frame's `look-controls` starts reading the gyro.
-- `components/cardboard-stereo.ts` — A-Frame component that monkey-patches `renderer.render` to go through three.js `StereoEffect`. `stereo-guard.ts` decides when to bypass it (the effect's own per-eye calls, native XR presenting, render-target renders).
-- `platform/` — feature-detected wrappers (Fullscreen, orientation lock/permission). Safari lacks several of these APIs, so failures must be swallowed rather than thrown.
+**Director and stages.** `world/director.ts` runs one `Stage` at a time (`stages/ready.ts` → `hub.ts` → a demo and back), ticked by the `stage-director` A-Frame component. It reads the controls once per frame and swaps stages behind an iris, disposing the old one before loading the next so two panoramas never share GPU memory. A stage's `update()` returns the place to go to, or null.
 
-**Demo code vs. pure logic.** A-Frame components live in `demos/<name>/` and are thin. Testable logic with no A-Frame dependency lives in `src/` (e.g. `src/maze/`: seeded RNG, perfect-maze generator, circle-vs-wall sliding collision, keyboard/gamepad input mapping). `tests/` covers `src/` only. The maze components `maze-world` and `maze-locomotion` talk through the `#maze` entity: `maze-locomotion` reads `walls`, `start` and `goal` off the `maze-world` component instance and resets on its `maze-ready` event. The maze accepts a `?seed=N` URL param.
+**Rig and head.** `#rig` is the body (position, yaw), `#head` the camera, turned only by `look-controls`. To face the visitor somewhere use `world.faceYaw()`, which corrects for where the head already points. Never rotate the head.
+
+**A-Frame 1.8 traps.** `look-controls` must be added after the permission is settled (`main.ts`): on iOS it otherwise throws while the page loads and head tracking stays dead. A-Frame also resets `xr-mode-ui`, `device-orientation-permission-ui` and `keyboard-shortcuts` on the scene during startup, so they are switched off from code; in `index.html` it has no effect.
+
+**Stereo (`src/stereo/`).** `cardboard-stereo.ts` patches `renderer.render` to go through `LensStereoEffect`; `guard.ts` decides when to bypass it. The defaults in `tuning.ts` were confirmed on a device (tag `baseline-stereo-v1`): don't change them without testing on one. Eye targets are flagged `isXRRenderTarget` so three.js tone-maps into them.
+
+**Baked and live.** The hub and the cube's desk are path-traced panoramas projected onto proxy meshes from the eye point (`world/backdrop.ts`): no lights, no tone mapping. This only looks right from `EYE`, so the visitor doesn't walk there. The labyrinth, the characters and the Home token are live models with vertex-colour shading, lit by an `.hdr` of the same room. Both use the Khronos Neutral tone curve, so they match.
+
+**Art (`art/`).** `art/build.sh [task…]` renders everything into `public/`. Crop angles are shared with the app through `src/world/views.json`. World data is in place-local metres; Blender (x, y, z) is three.js (x, z, -y).
+
+**Pure logic** lives in `src/maze/`, `src/input/` and `src/platform/`, and `tests/` covers it. Platform wrappers feature-detect and swallow failures, because Safari lacks several of these APIs.
 
 **Three.js version.** `three` is aliased to `super-three@0.184.0`, the build A-Frame 1.8 expects. Import `three` and `three/examples/jsm/...` normally, but don't upgrade it independently of A-Frame.

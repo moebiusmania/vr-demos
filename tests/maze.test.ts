@@ -1,179 +1,150 @@
 import { describe, expect, test } from 'bun:test'
+import { moveWithCollision } from '../src/maze/collision'
+import { generateMaze, neighbours, startYaw, wallSegments, type Maze } from '../src/maze/generate'
 import { mulberry32 } from '../src/maze/rng'
-import { generateMaze, wallSegments, type Maze } from '../src/maze/generate'
+import { cellsInSight } from '../src/maze/sight'
 import { solveMaze } from '../src/maze/solve'
+import { Autowalk, turnBetween } from '../src/maze/walker'
 
-const W = 10
-const H = 10
-
-function reachable(maze: Maze): number {
-  const seen = new Set<string>(['0,0'])
-  const queue: [number, number][] = [[0, 0]]
-  while (queue.length) {
-    const [x, z] = queue.shift()!
-    const c = maze.cells[z][x]
-    const next: [boolean, number, number][] = [
-      [c.n, x, z - 1], [c.s, x, z + 1], [c.e, x + 1, z], [c.w, x - 1, z],
-    ]
-    for (const [wall, nx, nz] of next) {
-      const key = `${nx},${nz}`
-      if (!wall && !seen.has(key)) { seen.add(key); queue.push([nx, nz]) }
-    }
-  }
-  return seen.size
-}
-
-function openPassages(maze: Maze): number {
-  let n = 0
-  for (let z = 0; z < maze.height; z++)
-    for (let x = 0; x < maze.width; x++) {
-      if (!maze.cells[z][x].e) n++
-      if (!maze.cells[z][x].s) n++
-    }
-  return n
-}
+const SIZE = 10, CELL = 2
+const maze = generateMaze(SIZE, SIZE, mulberry32(42))
 
 describe('generateMaze', () => {
-  const maze = generateMaze(W, H, mulberry32(42))
-
-  test('every cell reachable', () => {
-    expect(reachable(maze)).toBe(W * H)
-  })
-  test('perfect maze: passages = cells - 1', () => {
-    expect(openPassages(maze)).toBe(W * H - 1)
-  })
-  test('outer border closed', () => {
-    for (let x = 0; x < W; x++) {
-      expect(maze.cells[0][x].n).toBe(true)
-      expect(maze.cells[H - 1][x].s).toBe(true)
+  test('is perfect: every cell reachable through exactly cells - 1 passages', () => {
+    const seen = new Set(['0,0']), queue: [number, number][] = [[0, 0]]
+    let passages = 0
+    for (const [x, z] of queue) {
+      for (const [nx, nz] of neighbours(maze, x, z)) {
+        passages++
+        if (!seen.has(`${nx},${nz}`)) { seen.add(`${nx},${nz}`); queue.push([nx, nz]) }
+      }
     }
-    for (let z = 0; z < H; z++) {
-      expect(maze.cells[z][0].w).toBe(true)
-      expect(maze.cells[z][W - 1].e).toBe(true)
+    expect(seen.size).toBe(SIZE * SIZE)
+    expect(passages / 2).toBe(SIZE * SIZE - 1)
+  })
+  test('keeps the border closed and neighbours in agreement', () => {
+    for (let i = 0; i < SIZE; i++) {
+      expect(maze.cells[0][i].n && maze.cells[SIZE - 1][i].s && maze.cells[i][0].w && maze.cells[i][SIZE - 1].e).toBe(true)
+      for (let j = 0; j < SIZE - 1; j++) {
+        expect(maze.cells[i][j].e).toBe(maze.cells[i][j + 1].w)
+        expect(maze.cells[j][i].s).toBe(maze.cells[j + 1][i].n)
+      }
     }
   })
-  test('neighbour walls agree', () => {
-    for (let z = 0; z < H; z++)
-      for (let x = 0; x < W - 1; x++) expect(maze.cells[z][x].e).toBe(maze.cells[z][x + 1].w)
-  })
-  test('same seed → same maze, different seed → different', () => {
-    expect(generateMaze(W, H, mulberry32(42))).toEqual(maze)
-    expect(generateMaze(W, H, mulberry32(43))).not.toEqual(maze)
+  test('the seed decides the maze', () => {
+    expect(generateMaze(SIZE, SIZE, mulberry32(42))).toEqual(maze)
+    expect(generateMaze(SIZE, SIZE, mulberry32(43))).not.toEqual(maze)
   })
 })
 
 describe('wallSegments', () => {
-  test('one segment per closed wall, shared walls once', () => {
-    const maze = generateMaze(W, H, mulberry32(7))
-    const internalClosed = (W - 1) * H + W * (H - 1) - (W * H - 1)
-    const border = 2 * W + 2 * H
-    expect(wallSegments(maze, 2).length).toBe(internalClosed + border)
+  const walls = wallSegments(maze, CELL)
+  test('lists each standing wall once', () => {
+    const inner = 2 * SIZE * (SIZE - 1) - (SIZE * SIZE - 1)
+    expect(walls.length).toBe(inner + 4 * SIZE)
+    expect(new Set(walls.map(w => JSON.stringify(w))).size).toBe(walls.length)
   })
-  test('segments are axis-aligned, cell-sized, inside bounds', () => {
-    for (const s of wallSegments(generateMaze(W, H, mulberry32(7)), 2)) {
-      expect(s.x1 === s.x2 || s.z1 === s.z2).toBe(true)
-      expect(Math.abs(s.x2 - s.x1) + Math.abs(s.z2 - s.z1)).toBe(2)
-      for (const v of [s.x1, s.x2, s.z1, s.z2]) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(20) }
+  test('segments are axis-aligned, one cell long and inside the maze', () => {
+    for (const w of walls) {
+      expect(Math.abs(w.x2 - w.x1) + Math.abs(w.z2 - w.z1)).toBe(CELL)
+      expect(w.x1 === w.x2 || w.z1 === w.z2).toBe(true)
+      expect(Math.min(w.x1, w.z1)).toBeGreaterThanOrEqual(0)
+      expect(Math.max(w.x2, w.z2)).toBeLessThanOrEqual(SIZE * CELL)
     }
   })
 })
 
-import { moveWithCollision } from '../src/maze/collision'
-import { readInput, toWorldDelta } from '../src/maze/input'
+describe('startYaw', () => {
+  const withSouth = (s: boolean): Maze => ({ width: 1, height: 1, cells: [[{ n: true, w: true, s, e: !s }]] })
+  test('faces +z when south is open, +x otherwise', () => {
+    expect(startYaw(withSouth(false))).toBeCloseTo(Math.PI)
+    expect(startYaw(withSouth(true))).toBeCloseTo(-Math.PI / 2)
+  })
+})
+
+describe('solveMaze', () => {
+  const route = solveMaze(maze, CELL)
+  test('runs from the first cell centre to the last, one open cell at a time', () => {
+    expect(route[0]).toEqual({ x: 1, z: 1 })
+    expect(route.at(-1)).toEqual({ x: 19, z: 19 })
+    for (let i = 1; i < route.length; i++) {
+      const [a, b] = [route[i - 1], route[i]].map(p => [(p.x - 1) / CELL, (p.z - 1) / CELL])
+      expect(neighbours(maze, a[0], a[1])).toContainEqual([b[0], b[1]])
+    }
+  })
+})
 
 describe('moveWithCollision', () => {
-  // Single wall along x = 2, from z = 0 to z = 2.
   const walls = [{ x1: 2, z1: 0, x2: 2, z2: 2 }]
   const R = 0.3, T = 0.2
-
-  test('free move passes through', () => {
+  test('moves freely, stops at a wall and slides along it', () => {
     expect(moveWithCollision({ x: 1, z: 1 }, { x: 0.1, z: 0 }, walls, R, T)).toEqual({ x: 1.1, z: 1 })
+    const slid = moveWithCollision({ x: 1.55, z: 1 }, { x: 0.1, z: 0.1 }, walls, R, T)
+    expect(slid.x).toBe(1.55)
+    expect(slid.z).toBeCloseTo(1.1)
   })
-  test('blocked moving straight into wall', () => {
-    const p = moveWithCollision({ x: 1.55, z: 1 }, { x: 0.1, z: 0 }, walls, R, T)
-    expect(p.x).toBe(1.55)
-  })
-  test('slides along wall on diagonal input', () => {
-    const p = moveWithCollision({ x: 1.55, z: 1 }, { x: 0.1, z: 0.1 }, walls, R, T)
-    expect(p.x).toBe(1.55)
-    expect(p.z).toBeCloseTo(1.1)
-  })
-  test('no tunnelling with max step (2 m/s × 0.1 s) repeated', () => {
+  test('never passes through at the largest step the app takes', () => {
     let p = { x: 1, z: 1 }
     for (let i = 0; i < 20; i++) p = moveWithCollision(p, { x: 0.2, z: 0 }, walls, R, T)
     expect(p.x).toBeLessThan(2 - T / 2 - R + 1e-9)
   })
 })
 
-describe('readInput', () => {
-  const none: (null)[] = []
-  test('W forward, S back, A/D strafe, arrows too', () => {
-    expect(readInput(new Set(['KeyW']), none, 0.15)).toEqual({ strafe: 0, forward: 1 })
-    expect(readInput(new Set(['ArrowDown']), none, 0.15)).toEqual({ strafe: 0, forward: -1 })
-    expect(readInput(new Set(['KeyA']), none, 0.15)).toEqual({ strafe: -1, forward: 0 })
-    expect(readInput(new Set(['ArrowRight']), none, 0.15)).toEqual({ strafe: 1, forward: 0 })
-  })
-  test('diagonal W+D has magnitude ≤ 1', () => {
-    const { strafe, forward } = readInput(new Set(['KeyW', 'KeyD']), none, 0.15)
-    expect(Math.hypot(strafe, forward)).toBeCloseTo(1)
-  })
-  test('stick within deadzone → zero', () => {
-    expect(readInput(new Set(), [{ connected: true, axes: [0.1, -0.05] }], 0.15)).toEqual({ strafe: 0, forward: 0 })
-  })
-  test('stick up = forward; null and disconnected pads ignored', () => {
-    const r = readInput(new Set(), [null, { connected: false, axes: [1, 0] }, { connected: true, axes: [0, -1] }], 0.15)
-    expect(r.strafe).toBeCloseTo(0)
-    expect(r.forward).toBeCloseTo(1)
-  })
-})
-
-describe('toWorldDelta', () => {
-  test('yaw 0 forward → −Z', () => {
-    const d = toWorldDelta({ strafe: 0, forward: 1 }, 0, 2, 0.5)
-    expect(d.x).toBeCloseTo(0); expect(d.z).toBeCloseTo(-1)
-  })
-  test('yaw π/2 forward → −X; strafe right → −Z', () => {
-    const f = toWorldDelta({ strafe: 0, forward: 1 }, Math.PI / 2, 2, 0.5)
-    expect(f.x).toBeCloseTo(-1); expect(f.z).toBeCloseTo(0)
-    const s = toWorldDelta({ strafe: 1, forward: 0 }, Math.PI / 2, 2, 0.5)
-    expect(s.x).toBeCloseTo(0); expect(s.z).toBeCloseTo(-1)
-  })
-})
-
-import { startYaw } from '../src/maze/generate'
-
-describe('startYaw', () => {
-  const open = (s: boolean, e: boolean): Maze => ({
-    width: 2, height: 2,
-    cells: [[{ n: true, w: true, s, e }, { n: true, w: !e, s: true, e: true }], [{ n: !s, w: true, s: true, e: true }, { n: true, w: true, s: true, e: true }]],
-  })
-  test('faces +Z (yaw π) when the south passage is open', () => {
-    expect(startYaw(open(false, true))).toBeCloseTo(Math.PI)
-  })
-  test('faces +X (yaw −π/2) when only east is open', () => {
-    expect(startYaw(open(true, false))).toBeCloseTo(-Math.PI / 2)
-  })
-})
-
-describe('solveMaze', () => {
-  const cell = 2
-  const maze = generateMaze(W, H, mulberry32(7))
-  const path = solveMaze(maze, cell)
-
-  test('runs from first to last cell centre', () => {
-    expect(path[0]).toEqual({ x: cell / 2, z: cell / 2 })
-    expect(path.at(-1)).toEqual({ x: (W - 0.5) * cell, z: (H - 0.5) * cell })
-  })
-
-  test('moves one open cell at a time', () => {
-    const walls = wallSegments(maze, cell)
-    for (let i = 1; i < path.length; i++) {
-      const a = path[i - 1], b = path[i]
-      expect(Math.hypot(b.x - a.x, b.z - a.z)).toBe(cell)
-      const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
-      const blocked = walls.some(w => Math.min(w.x1, w.x2) <= mid.x && mid.x <= Math.max(w.x1, w.x2)
-        && Math.min(w.z1, w.z2) <= mid.z && mid.z <= Math.max(w.z1, w.z2))
-      expect(blocked).toBe(false)
+describe('cellsInSight', () => {
+  /** Walk a ray through the maze in tiny steps until a wall stops it. */
+  function lookAlong(m: Maze, from: { x: number; z: number }, angle: number, hit: Set<number>) {
+    let cx = Math.floor(from.x / CELL), cz = Math.floor(from.z / CELL)
+    for (let d = 0; ; d += 0.01) {
+      const nx = Math.floor((from.x + Math.cos(angle) * d) / CELL), nz = Math.floor((from.z + Math.sin(angle) * d) / CELL)
+      if (nx !== cx && nz !== cz) return // slipped exactly through a corner
+      if ((nx !== cx || nz !== cz) && !neighbours(m, cx, cz).some(([x, z]) => x === nx && z === nz)) return
+      ;[cx, cz] = [nx, nz]
+      hit.add(cz * m.width + cx)
     }
+  }
+  test('finds everything that rays from the eye can reach, and little else', () => {
+    const rng = mulberry32(5)
+    let extra = 0, total = 0
+    for (let i = 0; i < 40; i++) {
+      const m = generateMaze(SIZE, SIZE, mulberry32(i))
+      const from = { x: 0.3 + rng() * (SIZE * CELL - 0.6), z: 0.3 + rng() * (SIZE * CELL - 0.6) }
+      const reached = new Set<number>()
+      for (let a = 0; a < 720; a++) lookAlong(m, from, (a / 720) * 2 * Math.PI, reached)
+      const seen = cellsInSight(m, CELL, from)
+      for (const cell of reached) expect(seen).toContain(cell)
+      extra += [...seen].filter(c => !reached.has(c)).length
+      total += seen.size
+    }
+    expect(extra / total).toBeLessThan(0.05)
+  })
+  test('works while standing exactly on a cell border', () => {
+    for (const [nx, nz] of neighbours(maze, 0, 0)) {
+      const seen = cellsInSight(maze, CELL, { x: 1 + nx, z: 1 + nz })
+      expect(seen).toContain(0)
+      expect(seen).toContain(nz * SIZE + nx)
+    }
+  })
+})
+
+describe('Autowalk', () => {
+  test('turnBetween takes the short way round', () => {
+    expect(turnBetween(3, -3)).toBeCloseTo(2 * Math.PI - 6)
+    expect(turnBetween(0, Math.PI)).toBeCloseTo(Math.PI)
+    expect(turnBetween(0.5, 0.2)).toBeCloseTo(-0.3)
+  })
+  test('reaches the goal without touching a wall', () => {
+    const walls = wallSegments(maze, CELL), route = solveMaze(maze, CELL)
+    const walker = new Autowalk(route, 2, Math.PI)
+    let pose = { x: 1, z: 1, yaw: startYaw(maze) }
+    for (let i = 0; i < 60 * 300; i++) {
+      const next = walker.step(pose, 1 / 60)
+      const delta = { x: next.x - pose.x, z: next.z - pose.z }
+      const free = moveWithCollision(pose, delta, walls, 0.3, 0.2)
+      expect(free.x).toBeCloseTo(next.x)
+      expect(free.z).toBeCloseTo(next.z)
+      pose = next
+      if (Math.hypot(pose.x - 19, pose.z - 19) < 0.8) return
+    }
+    throw new Error('never arrived')
   })
 })

@@ -1,0 +1,111 @@
+import { describe, expect, test } from 'bun:test'
+import { Controls } from '../src/input/controls'
+import { Focus } from '../src/input/focus'
+import { readMove, toWorldDelta, type PadLike } from '../src/input/move'
+
+const pad = (x: number, y: number, connected = true): PadLike => ({ connected, axes: [x, y], buttons: [] })
+const keys = (...codes: string[]) => new Set(codes)
+
+describe('readMove', () => {
+  test('WASD and arrows', () => {
+    expect(readMove(keys('KeyW'), [], false)).toEqual({ strafe: 0, forward: 1 })
+    expect(readMove(keys('ArrowDown'), [], false)).toEqual({ strafe: 0, forward: -1 })
+    expect(readMove(keys('KeyA'), [], false)).toEqual({ strafe: -1, forward: 0 })
+    expect(readMove(keys('ArrowRight'), [], false)).toEqual({ strafe: 1, forward: 0 })
+  })
+  test('left stick up is forward; empty slots and unplugged pads are skipped', () => {
+    expect(readMove(keys(), [null, pad(1, 0, false), pad(0, -1)], false)).toEqual({ strafe: 0, forward: 1 })
+  })
+  test('the directional pad moves too', () => {
+    const buttons = Array.from({ length: 16 }, (_, i) => ({ pressed: i === 12 }))
+    expect(readMove(keys(), [{ connected: true, axes: [0, 0], buttons }], false)).toEqual({ strafe: 0, forward: 1 })
+  })
+  test('ignores stick drift', () => {
+    expect(readMove(keys(), [pad(0.1, -0.05)], false)).toEqual({ strafe: 0, forward: 0 })
+  })
+  test('a held touch walks forward', () => {
+    expect(readMove(keys(), [], true)).toEqual({ strafe: 0, forward: 1 })
+  })
+  test('combined inputs never exceed full speed', () => {
+    const m = readMove(keys('KeyW', 'KeyD'), [pad(1, -1)], true)
+    expect(Math.hypot(m.strafe, m.forward)).toBeCloseTo(1)
+  })
+})
+
+describe('toWorldDelta', () => {
+  test('forward follows the head', () => {
+    const ahead = toWorldDelta({ strafe: 0, forward: 1 }, 0, 2, 0.5)
+    expect([ahead.x, ahead.z].map(v => Math.round(v * 1e6) / 1e6 + 0)).toEqual([0, -1])
+    const left = toWorldDelta({ strafe: 0, forward: 1 }, Math.PI / 2, 2, 0.5)
+    expect(left.x).toBeCloseTo(-1)
+    const strafe = toWorldDelta({ strafe: 1, forward: 0 }, Math.PI / 2, 2, 0.5)
+    expect(strafe.z).toBeCloseTo(-1)
+  })
+})
+
+describe('Focus', () => {
+  test('follows the gaze', () => {
+    const f = new Focus(2)
+    expect(f.update(-1, 0)).toBe(-1)
+    expect(f.update(1, 0)).toBe(1)
+    expect(f.update(-1, 0)).toBe(-1)
+  })
+  test('a flick picks without looking, and holds until the gaze changes toy', () => {
+    const f = new Focus(2)
+    expect(f.update(-1, -1)).toBe(0)
+    expect(f.update(-1, 0)).toBe(0)
+    expect(f.update(-1, 1)).toBe(1)
+    expect(f.update(-1, 1)).toBe(1) // stops at the last toy
+    expect(f.update(0, 0)).toBe(0)
+  })
+})
+
+describe('Controls', () => {
+  const setup = () => {
+    const page = new EventTarget()
+    Object.assign(globalThis, { window: page })
+    const controls = new Controls(page as unknown as HTMLElement)
+    const send = (type: string, props: object) => page.dispatchEvent(Object.assign(new Event(type), props))
+    const touch = (type: string, x = 0) => send(type, { isPrimary: true, clientX: x, clientY: 0 })
+    return { controls, send, touch }
+  }
+  const pressing = (...pressed: number[]): PadLike[] =>
+    [{ connected: true, axes: [0, 0], buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: pressed.includes(i) })) }]
+
+  test('a gamepad button counts once, however long it is held', () => {
+    const { controls } = setup()
+    expect(controls.read(pressing(0)).select).toBe(true)
+    expect(controls.read(pressing(0)).select).toBe(false)
+    controls.read(pressing())
+    expect(controls.read(pressing(0)).select).toBe(true)
+  })
+  test('B and menu go back, the directional pad only points', () => {
+    const { controls } = setup()
+    expect(controls.read(pressing(1))).toMatchObject({ select: false, back: true })
+    expect(controls.read(pressing(9))).toMatchObject({ select: false, back: true })
+    expect(controls.read(pressing(15))).toMatchObject({ select: false, back: false, flick: 1 })
+    expect(controls.read(pressing(15)).flick).toBe(0)
+  })
+  test('a key pressed and released between two frames still counts', () => {
+    const { controls, send } = setup()
+    send('keydown', { code: 'ArrowLeft' })
+    send('keyup', { code: 'ArrowLeft' })
+    expect(controls.read([]).flick).toBe(-1)
+    expect(controls.read([]).flick).toBe(0)
+  })
+  test('a short touch selects, a held one walks, a drag does neither', async () => {
+    const { controls, touch } = setup()
+    touch('pointerdown'); touch('pointerup')
+    expect(controls.read([])).toMatchObject({ select: true, move: { forward: 0 } })
+
+    touch('pointerdown')
+    expect(controls.read([]).move.forward).toBe(0)
+    await Bun.sleep(240)
+    expect(controls.read([]).move.forward).toBe(1)
+    touch('pointerup')
+    expect(controls.read([])).toMatchObject({ select: false, move: { forward: 0 } })
+
+    touch('pointerdown'); touch('pointermove', 40); touch('pointerup', 40)
+    expect(controls.read([]).select).toBe(false)
+  })
+})

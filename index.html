@@ -1,58 +1,59 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#0a0618" />
-    <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <title>VR Demos</title>
-    <link rel="stylesheet" href="/src/styles.css" />
+    <meta name="description" content="Toy-sized VR demos for an iPhone in a cardboard viewer." />
+    <meta name="theme-color" content="#2a1436" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
-    <div class="horizon" aria-hidden="true"></div>
-    <main class="launcher">
-      <header class="hero">
-        <span class="tag">Cardboard edition · Insert phone</span>
-        <h1 class="neon-title">VR<span>Demos</span></h1>
-        <p>Pick a world, hit <b>Start</b>, then slide your phone into the Cardboard in landscape.</p>
-      </header>
-
-      <nav class="menu" aria-label="Demos">
-        <details class="section">
-          <summary>
-            <span class="section-title">Basic demos</span>
-            <span class="section-count">2</span>
-          </summary>
-          <ul class="demo-list">
-            <li>
-              <a class="demo-card" href="demos/spinning-cube/">
-                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M24 5 41 14v20L24 43 7 34V14z" /><path d="M7 14l17 9 17-9M24 23v20" />
-                </svg>
-                <div>
-                  <h2>Spinning cube</h2>
-                  <p>Stereo sanity check. A cube. It spins.</p>
-                </div>
-                <span class="go" aria-hidden="true">▶</span>
-              </a>
-            </li>
-            <li>
-              <a class="demo-card" href="demos/maze/">
-                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-                  <path d="M6 6h36v36H6zM14 6v14h10M34 14v20H22M14 28v14M24 20v8h10M6 34h8" />
-                </svg>
-                <div>
-                  <h2>Labyrinth</h2>
-                  <p>Lantern in hand, find the golden marker.</p>
-                </div>
-                <span class="go" aria-hidden="true">▶</span>
-              </a>
-            </li>
+    <main id="launch">
+      <picture class="hero">
+        <source media="(orientation: portrait)" srcset="/launch/hero-portrait.webp" />
+        <img src="/launch/hero-landscape.webp" alt="" />
+      </picture>
+      <div class="panel">
+        <h1><img src="/launch/title.webp" width="1318" height="233" alt="VR Demos" /></h1>
+        <div id="intro">
+          <p class="lead">Shrink to toy size and look around a bedroom full of them.</p>
+          <button id="start" type="button">Start</button>
+          <ul class="checks" aria-live="polite">
+            <li id="check-motion"><span>Motion access</span><span class="state">Asked when you start</span></li>
+            <li id="check-screen"><span>Full screen, kept awake</span><span class="state">Turned on when you start</span></li>
+            <li id="check-pad"><span>Gamepad</span><span class="state">Optional. Pair it, then press any button</span></li>
           </ul>
-        </details>
-      </nav>
+        </div>
+        <div id="problem" role="alert" hidden>
+          <p>Motion access is off, so the view won't follow your head. Reload and allow it. If Safari doesn't ask again, close Safari completely and open this page once more.</p>
+          <div class="choices">
+            <button id="reload" type="button">Reload</button>
+            <button id="anyway" type="button" class="quiet">Continue without head tracking</button>
+          </div>
+        </div>
+      </div>
     </main>
+
+    <div id="rotate" hidden>
+      <div class="phone" aria-hidden="true"></div>
+      <p>Turn your phone sideways</p>
+    </div>
+
+    <a-scene
+      stage-director
+      renderer="antialias: false; alpha: false; toneMapping: neutral; precision: high"
+      loading-screen="enabled: false"
+      light="defaultLightsEnabled: false"
+    >
+      <a-entity id="rig">
+        <a-entity id="head" camera="fov: 80; near: 0.05; far: 120" position="0 1.6 0"></a-entity>
+      </a-entity>
+    </a-scene>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

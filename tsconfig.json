@@ -6,10 +6,13 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "bun", "aframe"],
     "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
+    "resolveJsonModule": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "demos", "tests", "vite.config.ts"]
+  "include": ["src", "tests", "vite.config.ts"]
 }

@@ -6,9 +6,12 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "bun test"
+    "test": "bun test",
+    "art": "art/build.sh"
   },
   "dependencies": {
+    "@fontsource-variable/gabarito": "^5.3.1",
+    "@fontsource/bagel-fat-one": "^5.3.1",
     "aframe": "^1.8.0",
     "three": "npm:super-three@0.184.0"
   },
