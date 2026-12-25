@@ -15,11 +15,11 @@ const STICK_DEADZONE = 0.15
 /** Standard gamepad button numbers of the directional pad. */
 export const DPAD = { up: 12, down: 13, left: 14, right: 15 }
 
-/** Keyboard, the left stick or directional pad of the first connected gamepad, and a held touch. Length ≤ 1. */
-export function readMove(keys: ReadonlySet<string>, pads: readonly (PadLike | null)[], touchHeld: boolean): Move {
+/** Keyboard, and the left stick or directional pad of the first connected gamepad. Length ≤ 1. */
+export function readMove(keys: ReadonlySet<string>, pads: readonly (PadLike | null)[]): Move {
   const down = (codes: string[]) => (codes.some(c => keys.has(c)) ? 1 : 0)
   let strafe = down(KEYS.right) - down(KEYS.left)
-  let forward = down(KEYS.forward) - down(KEYS.back) + (touchHeld ? 1 : 0)
+  let forward = down(KEYS.forward) - down(KEYS.back)
 
   const pad = pads.find(p => p?.connected)
   if (pad) {

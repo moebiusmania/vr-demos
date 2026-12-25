@@ -8,26 +8,23 @@ const keys = (...codes: string[]) => new Set(codes)
 
 describe('readMove', () => {
   test('WASD and arrows', () => {
-    expect(readMove(keys('KeyW'), [], false)).toEqual({ strafe: 0, forward: 1 })
-    expect(readMove(keys('ArrowDown'), [], false)).toEqual({ strafe: 0, forward: -1 })
-    expect(readMove(keys('KeyA'), [], false)).toEqual({ strafe: -1, forward: 0 })
-    expect(readMove(keys('ArrowRight'), [], false)).toEqual({ strafe: 1, forward: 0 })
+    expect(readMove(keys('KeyW'), [])).toEqual({ strafe: 0, forward: 1 })
+    expect(readMove(keys('ArrowDown'), [])).toEqual({ strafe: 0, forward: -1 })
+    expect(readMove(keys('KeyA'), [])).toEqual({ strafe: -1, forward: 0 })
+    expect(readMove(keys('ArrowRight'), [])).toEqual({ strafe: 1, forward: 0 })
   })
   test('left stick up is forward; empty slots and unplugged pads are skipped', () => {
-    expect(readMove(keys(), [null, pad(1, 0, false), pad(0, -1)], false)).toEqual({ strafe: 0, forward: 1 })
+    expect(readMove(keys(), [null, pad(1, 0, false), pad(0, -1)])).toEqual({ strafe: 0, forward: 1 })
   })
   test('the directional pad moves too', () => {
     const buttons = Array.from({ length: 16 }, (_, i) => ({ pressed: i === 12 }))
-    expect(readMove(keys(), [{ connected: true, axes: [0, 0], buttons }], false)).toEqual({ strafe: 0, forward: 1 })
+    expect(readMove(keys(), [{ connected: true, axes: [0, 0], buttons }])).toEqual({ strafe: 0, forward: 1 })
   })
   test('ignores stick drift', () => {
-    expect(readMove(keys(), [pad(0.1, -0.05)], false)).toEqual({ strafe: 0, forward: 0 })
-  })
-  test('a held touch walks forward', () => {
-    expect(readMove(keys(), [], true)).toEqual({ strafe: 0, forward: 1 })
+    expect(readMove(keys(), [pad(0.1, -0.05)])).toEqual({ strafe: 0, forward: 0 })
   })
   test('combined inputs never exceed full speed', () => {
-    const m = readMove(keys('KeyW', 'KeyD'), [pad(1, -1)], true)
+    const m = readMove(keys('KeyW', 'KeyD'), [pad(1, -1)])
     expect(Math.hypot(m.strafe, m.forward)).toBeCloseTo(1)
   })
 })
@@ -93,19 +90,31 @@ describe('Controls', () => {
     expect(controls.read([]).flick).toBe(-1)
     expect(controls.read([]).flick).toBe(0)
   })
-  test('a short touch selects, a held one walks, a drag does neither', async () => {
+  test('a touch selects when it ends, however long it took', async () => {
     const { controls, touch } = setup()
     touch('pointerdown'); touch('pointerup')
-    expect(controls.read([])).toMatchObject({ select: true, move: { forward: 0 } })
+    expect(controls.read([]).select).toBe(true)
+    expect(controls.read([]).select).toBe(false)
 
     touch('pointerdown')
-    expect(controls.read([]).move.forward).toBe(0)
-    await Bun.sleep(240)
-    expect(controls.read([]).move.forward).toBe(1)
+    await Bun.sleep(400) // the button of a viewer is slow
+    expect(controls.read([]).select).toBe(false)
     touch('pointerup')
-    expect(controls.read([])).toMatchObject({ select: false, move: { forward: 0 } })
+    expect(controls.read([]).select).toBe(true)
+  })
+  test('a held touch walks, a drag neither walks nor selects', async () => {
+    const { controls, touch } = setup()
+    touch('pointerdown')
+    expect(controls.read([]).hold).toBe(false)
+    await Bun.sleep(240)
+    expect(controls.read([]).hold).toBe(true)
+    touch('pointerup')
+    expect(controls.read([]).hold).toBe(false)
 
-    touch('pointerdown'); touch('pointermove', 40); touch('pointerup', 40)
+    touch('pointerdown'); touch('pointermove', 40)
+    await Bun.sleep(240)
+    expect(controls.read([]).hold).toBe(false)
+    touch('pointerup', 40)
     expect(controls.read([]).select).toBe(false)
   })
 })

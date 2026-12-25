@@ -11,7 +11,7 @@ iOS Safari has no WebXR `immersive-vr`, so side-by-side stereo is rendered by th
 | Demo | Description |
 | --- | --- |
 | Spinning cube | Stereo sanity check. A cube. It spins, and it watches you. |
-| Labyrinth | Find the sleeping star. Stand still for three seconds and it walks for you. |
+| Labyrinth | Find the sleeping star. Stand still for three seconds and it walks for you; look down and it stops. |
 
 ## Usage
 

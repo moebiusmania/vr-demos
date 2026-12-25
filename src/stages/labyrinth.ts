@@ -137,14 +137,15 @@ export async function labyrinth(world: World): Promise<Stage> {
         cheering -= elapsed
         if (cheering <= 0) world.blink(() => { seed++; build() })
       } else if (cheering === 0) {
-        if (input.move.strafe || input.move.forward) {
+        const move = input.hold && !home.aimed ? { strafe: 0, forward: 1 } : input.move
+        if (move.strafe || move.forward) {
           walking = true
-          const delta = toWorldDelta(input.move, Math.atan2(-gaze.x, -gaze.z), SPEED, dt)
+          const delta = toWorldDelta(move, Math.atan2(-gaze.x, -gaze.z), SPEED, dt)
           const next = moveWithCollision(pos, delta, level.walls, RADIUS, THICKNESS)
           pos.set(next.x, 0, next.z)
         } else if (!walking) {
           idle += elapsed
-          if (idle >= AUTOWALK_AFTER) {
+          if (idle >= AUTOWALK_AFTER && !lookingDown) { // stop, or the way home would slide past underfoot
             const pose = walker.step({ x: pos.x, z: pos.z, yaw: rig.rotation.y + headOffset }, dt)
             pos.set(pose.x, 0, pose.z)
             rig.rotation.y = pose.yaw - headOffset

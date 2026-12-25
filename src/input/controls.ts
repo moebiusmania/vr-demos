@@ -2,9 +2,11 @@ import { DPAD, readMove, type Move, type PadLike } from './move'
 
 export interface Input {
   move: Move
+  /** A finger is resting on the screen, or the viewer's button is held down. */
+  hold: boolean
   /** A stick, directional pad or arrow key just went left (-1) or right (1). */
   flick: number
-  /** Pressed this frame: any other gamepad button, a tap, a click, Enter or Space. */
+  /** Pressed this frame: any other gamepad button, Enter or Space; or a touch or click that just ended. */
   select: boolean
   /** Pressed this frame: B, the menu button, Escape or Backspace. */
   back: boolean
@@ -13,7 +15,7 @@ export interface Input {
 const BACK_BUTTONS = [1, 9] // B or circle, and menu
 const DIRECTIONS = Object.values(DPAD)
 const NO_KEYS: ReadonlySet<string> = new Set()
-const HOLD_MS = 220 // a touch longer than this walks; shorter is a tap
+const HOLD_MS = 220 // a touch longer than this also counts as holding
 const DRAG_PX = 14 // a touch that moves further than this is looking around, not pressing
 
 /** Folds keyboard, gamepad and touch into one per-frame reading. */
@@ -50,7 +52,7 @@ export class Controls {
     window.addEventListener('pointerup', e => {
       if (!e.isPrimary) return
       const t = this.touch
-      if (t && !t.dragged && performance.now() - t.at < HOLD_MS) this.pending.select = true
+      if (t && !t.dragged) this.pending.select = true // however long: a viewer's button is slow
       this.touch = null
     })
     window.addEventListener('pointercancel', () => { this.touch = null })
@@ -73,11 +75,11 @@ export class Controls {
     })
 
     const t = this.touch
-    const move = readMove(this.keys, pads, !!t && !t.dragged && performance.now() - t.at >= HOLD_MS)
-    const { strafe } = readMove(NO_KEYS, pads, false)
+    const hold = !!t && !t.dragged && performance.now() - t.at >= HOLD_MS
+    const { strafe } = readMove(NO_KEYS, pads)
     const lean = Math.abs(strafe) > 0.5 ? Math.sign(strafe) : 0
     if (lean && lean !== this.leaning) flick = lean
     this.leaning = lean
-    return { move, flick, select, back }
+    return { move: readMove(this.keys, pads), hold, flick, select, back }
   }
 }
