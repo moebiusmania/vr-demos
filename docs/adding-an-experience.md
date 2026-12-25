@@ -89,6 +89,7 @@ The hub shows a small version of each place, with a sign.
 - Add `motes`, tinted like the light.
 - Use `input` only. Never listen to keys, touches or gamepads directly.
 - Multiply all motion by `dt`, and use `ease()` for anything that settles.
+- Give it sound: a function in `src/sound/places.ts` that the stage calls from `update()`, tested with a recording `Air` as the others are. Everything played through `world.sound` ends by itself when the visitor leaves.
 - Set `reticle` with the real distance of the target, or the visitor sees two dots. Use `null` when there is nothing to aim at.
 - To turn the visitor call `world.faceYaw()`; never rotate the head.
 - `dispose()` must undo everything: textures, geometry, `scene.fog`, `renderer.shadowMap.enabled` and the rig's position. `release()` frees a whole group; pass it the shared characters so they survive.
@@ -100,6 +101,7 @@ The hub shows a small version of each place, with a sign.
 | --- | --- |
 | `src/stages/stage.ts` | The name in `Place` |
 | `src/world/director.ts` | The stage in `PLACES`, and its files in the `preload` chain in `go()`. If the place chooses its own starting direction, exclude it from `faceYaw(0)` as the labyrinth is |
+| `src/world/director.ts` | Its music in `MUSIC`; for a new arrangement, add one to `SCORES` in `src/sound/music.ts` |
 | `src/world/assets.ts` | Its files in `FILES` |
 | `src/main.ts` | Its `?demo=` name in `DEMOS` |
 | `docs/functional-description.md` | A section under "Places", and its link |
@@ -176,6 +178,7 @@ Go through the list:
 - [ ] Going back and forth between the places several times leaves `renderer.info.memory` steady.
 - [ ] Triangles per frame stay within the range in the style guide.
 - [ ] The cube and the labyrinth still look and work as before.
+- [ ] It sounds right next to the other places, and falls silent when you leave.
 - [ ] It has been tried on an iPhone in a viewer, or the owner has been told that it has not.
 
 Pushing to `main` publishes the site, so only do that when the owner asks for it.

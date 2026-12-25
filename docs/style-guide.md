@@ -22,7 +22,7 @@ A new demo picks a new spot in this room (bed, shelf, teepee, under the desk) an
 - **Toy scale.** One metre in VR is 1/16 m in the room (`SCALE = 16`). Eyes are at 1.6 m, which is 10 cm above the rug. A crayon is taller than you.
 - **Slightly imperfect.** Small random turns and offsets, always from a fixed seed (`kit.rnd`), so a rebuild gives the same picture.
 - **Warm against cool.** Each place has one warm and one cool light. Shadows are blue or violet, never grey or black.
-- **Original work only.** Everything is modelled by the scripts in `art/`. No downloaded or generated models, and no characters or logos from existing films or brands.
+- **Original work only.** Everything is modelled by the scripts in `art/`. No downloaded or generated models, and no characters or logos from existing films or brands. The one exception is the notes of the tune, which are CC0; `src/sound/tune.ts` says where they come from.
 
 ## Colour
 
@@ -65,6 +65,16 @@ The cast is **Cube** (a wind-up shape sorter), the **Star** that fell out of it,
 - Places change behind the iris. Never fade or cut.
 - Never move or turn the view unasked. There are two exceptions. The labyrinth walks by itself after a pause. The train moves the visitor, but only after they press, and even there the horizon stays level: turn the view with the track, never tip or roll it, and build no loops.
 
+## Sound
+
+Everything is made in the browser (`src/sound/`); there are no audio files.
+
+- **Toys and household things here too:** wood, tin, small bells, a foam mat, a window with something behind it. No electronic beeps. Add a recipe to `waves.ts`.
+- **One tune.** Every place plays "Cute Tune" its own way: other instruments, tempo and gaps (`SCORES` in `music.ts`). Flourishes are in the same key, D major.
+- **Sound follows what is seen.** Base it on distance, speed or an event, never on a timer when something visible causes it, and place it where that thing is (`air.spot`).
+- **Quiet.** The music stays just under the effects, and nothing the visitor hears often may stand out. The train and the labyrinth's night were toned down to this level on purpose.
+- Vary the pitch of anything that repeats a little (`about()` in `places.ts`).
+
 ## Baked or live
 
 - **The visitor stands still:** path-trace the place and project it, like the hub and the cube's desk. This is the best-looking option and the default.
@@ -80,4 +90,5 @@ For scale, one frame (both eyes together) now draws at most 250,000 triangles in
 1. Put screenshots of the new place next to those in [`reference/`](reference/). It should look like the same film.
 2. Look in every direction, including straight down and behind.
 3. Check that it works with a gamepad alone and with touch alone, and that both B and the Home token lead back to the hub.
-4. Try it on an iPhone in a viewer, or say clearly that nobody has.
+4. Listen to it, on the phone's speaker and with headphones.
+5. Try it on an iPhone in a viewer, or say clearly that nobody has.

@@ -1,6 +1,6 @@
 # VR Demos: functional description
 
-Status as of 2026-12-25, with the toy train. Covers behaviour and tech stack only; for the visual design see [`style-guide.md`](style-guide.md).
+Status as of 2026-12-25, with the toy train and sound. Covers behaviour and tech stack only; for the visual design see [`style-guide.md`](style-guide.md).
 
 ## 1. Purpose
 
@@ -12,12 +12,13 @@ It is a static site with no backend, accounts or stored user data. It is publish
 
 The app is a single page. Motion access is asked for once, at the start, and everything after that happens inside the viewer.
 
-1. The **start screen** shows a Start button and the state of motion access, full screen and the gamepad.
+1. The **start screen** shows a Start button and a line each for motion access, full screen, sound and the gamepad.
 2. Tapping **Start** runs these steps in order:
    1. Request motion-sensor permission. This comes first because iOS only accepts the request from a fresh tap.
-   2. Request a screen wake lock, so the phone does not dim. It is requested again when the page returns to the foreground.
-   3. Enter fullscreen.
-   4. Lock the screen to landscape.
+   2. Turn on sound, in the same tap for the same reason.
+   3. Request a screen wake lock, so the phone does not dim. It is requested again when the page returns to the foreground.
+   4. Enter fullscreen.
+   5. Lock the screen to landscape.
 3. A **"Phone in the viewer?"** sign appears in stereo. The user fits the phone and presses any button, or taps. The direction they face at that moment becomes "ahead". The press also makes the gamepad visible to the browser.
 4. The **hub** opens. The user picks a demo there, and returns there from every demo.
 
@@ -49,7 +50,7 @@ The Home token also works with the gamepad's A button. A touch that moves more t
 | --- | --- |
 | `?demo=cube`, `?demo=train`, `?demo=labyrinth` | Opens that demo after the "Phone in the viewer?" sign, instead of the hub |
 | `?seed=N` | Fixes the labyrinth's maze (see below) |
-| `?eyeSeparation=`, `?lensOffset=`, `?k1=`, `?k2=` | Lens tuning (see section 4) |
+| `?eyeSeparation=`, `?lensOffset=`, `?k1=`, `?k2=` | Lens tuning (see section 5) |
 
 ## 3. Places
 
@@ -88,7 +89,7 @@ A rollercoaster ride through the whole bedroom at sunset, in a wagon behind a wi
 | 2:22 | The largest drop, about 33 m, then one and a half turns around the cardboard rocket |
 | 2:50 | Down over the rug and back into the station |
 
-The cube from the first demo rides in the last wagon, behind the user. There is no sound, as in the other demos.
+The cube from the first demo rides in the last wagon, behind the user.
 
 ### Labyrinth
 
@@ -107,7 +108,28 @@ A first-person maze. The goal is to reach a golden star in the opposite corner.
 
 Autowalk pauses while the user looks down, so the Home token stays within reach, and continues when they look up. The first movement input turns it off until the user leaves the labyrinth. Holding a touch counts as movement, unless the user is aiming at the Home token.
 
-## 4. Stereo rendering and lens correction
+## 4. Sound
+
+Music and effects are made in the browser while the app runs. There are no audio files.
+
+| Place | Music | Effects |
+| --- | --- | --- |
+| "Phone in the viewer?" sign | None | A chime when the press is accepted |
+| Hub | Music box | The little train clicks round, from where it is. A tick when a toy is picked, a rattle when nothing was |
+| Spinning cube | Glockenspiel, a little faster | Birds outside the window. A small tick when the cube blinks |
+| Toy train | As in the hub at the station. Toy piano during the ride, with a shaker and wood block from the second round | Whistle at the start. Wheels, rolling and wind follow the speed. A ratchet on the climbs. Fanfare at the end |
+| Labyrinth | Slow and low music box. Every note comes back twice, softer | A low hum and a breeze that come and go, crickets, now and then an owl. Footsteps while walking. The star shimmers from where it is, and a jingle plays when it is reached |
+
+- **Everywhere:** opening a toy, going home, aiming at the Home token and the closing and opening circle have a small sound.
+- **The tune** is the same in every place: "Cute Tune" by Aureolus_Omicron (CC0). It repeats after 6 to 12 s of silence. During the ride it plays three times without a pause, which takes exactly the 3 minutes.
+- **Direction:** the little train, the birds, the crickets, the owl and the star are placed around the user and stay put when the head turns. This is clearest with headphones. Walls do not muffle anything.
+- **Echo:** a small room everywhere, and a much longer one in the labyrinth.
+- **Volume:** the phone's volume buttons. The silent switch mutes the app; there is no setting of its own.
+- **In the background** the sound stops, and it goes on when the app returns. If iOS refuses, the app tries again at the next press.
+
+If the browser has no Web Audio, the app works the same in silence.
+
+## 5. Stereo rendering and lens correction
 
 ### Status
 
@@ -152,7 +174,7 @@ Overrides apply to the hub and every demo until the page is loaded without them.
 - **Reduced visible area.** The distortion shrinks the image, leaving black borders. With the defaults it fills about 81% of the height along the vertical axis through each lens centre.
 - **No automated tests of the image.** Tests cover the bypass rule and the URL overrides only; distortion and alignment have to be checked by eye on a device.
 
-## 5. Installation and offline use
+## 6. Installation and offline use
 
 The app is a PWA and can be added to the home screen, where it opens without browser controls.
 
@@ -160,14 +182,14 @@ The service worker is **network first**: it fetches the latest version and falls
 
 In practice the app opens offline **from the second online visit**: on the first one the page loads before the service worker takes over. A demo also needs its own files, which the app fetches in the background once the hub is open. `?demo=` links work offline too.
 
-## 6. Tech stack
+## 7. Tech stack
 
 | Area | Technology |
 | --- | --- |
 | Language | TypeScript 7 |
 | 3D and scenes | A-Frame 1.8 |
 | Rendering | three.js, through `super-three` 0.184.0 (the build A-Frame expects), with custom GLSL shaders for lens correction |
-| Browser APIs | DeviceOrientation, Fullscreen, Screen Orientation, Screen Wake Lock, Gamepad |
+| Browser APIs | DeviceOrientation, Fullscreen, Screen Orientation, Screen Wake Lock, Gamepad, Web Audio |
 | Models and renders | Blender 5.2 (Cycles) Python scripts and ImageMagick; the output is committed |
 | Build | Vite 8, as a single page |
 | PWA | `vite-plugin-pwa` 2 (Workbox) |
@@ -186,13 +208,15 @@ The development server runs over HTTPS on the local network, because phones only
 | `src/stereo/` | Stereo rendering and lens correction |
 | `src/input/` | Gamepad, touch and keyboard controls |
 | `src/platform/` | Wrappers for browser features that may be missing |
+| `src/sound/` | The tune, the recipes for every sound, what each place sounds like, and the Web Audio player |
 | `src/ride/` | The train's timetable: where it is at any moment of the ride, independent of A-Frame |
 | `src/maze/` | Maze generation, route solving, collision, autowalk and visibility, independent of A-Frame |
 | `art/` | Blender scripts that build every model and render |
 | `public/` | Icons, start screen images, models and renders |
-| `tests/` | Unit tests for maze logic, the train's timetable and track, controls, platform wrappers, the stereo bypass rule and lens overrides |
+| `tests/` | Unit tests for maze logic, the train's timetable and track, controls, sound, platform wrappers, the stereo bypass rule and lens overrides |
 
-## 7. Open items
+## 8. Open items
 
+- **Device check of the sound.** It has been measured in desktop Chromium, and its owner has listened to recordings of it, but it has not been tried on an iPhone. Check the volume on the phone's speaker, the silent switch, and that sound returns after the app was in the background: for Home Screen apps there is a [reported iOS bug](https://bugs.webkit.org/show_bug.cgi?id=291892) that keeps it silent.
 - **Device check of the toy train.** It has only been tried in desktop Chromium with software rendering. Comfort, frame rate and memory use on an iPhone are not known. Of all places it is the one most likely to cause motion sickness.
 - **Device check of the 2026-12-25 rebuild.** Stereo comfort, frame rate and gamepad button mapping have not been recorded on a real iPhone. Tests so far used desktop Chrome with simulated touch, gamepad and motion sensors.

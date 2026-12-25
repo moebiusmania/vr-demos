@@ -58,6 +58,7 @@ On a computer, drag with the mouse to look around.
 - `src/stages/`: one file per place: the ready sign, the hub and each demo.
 - `src/world/`: the director that moves between places, asset loading, characters, backdrops, effects.
 - `src/stereo/`: side-by-side rendering with lens correction.
+- `src/sound/`: the music and every effect, computed in the browser.
 - `src/input/`, `src/maze/`, `src/ride/`, `src/platform/`: controls, maze logic, the train's timetable and browser features, without A-Frame.
 - `art/`: every model and render, as Blender Python scripts. `docs/`: the functional description, the style guide, and how to add an experience.
 
