@@ -119,6 +119,9 @@ button.quiet {
   h1 img { width: 88%; }
   .checks { font-size: 0.85rem; }
 }
+@media (orientation: landscape) and (max-height: 23rem) { /* Safari's bars are showing: one line for each check */
+  .state { display: inline; margin-left: 0.4em; }
+}
 
 #rotate {
   position: fixed;
