@@ -31,6 +31,16 @@ describe('generateMaze', () => {
       }
     }
   })
+  test('corridors are long enough to look around before the next turn', () => {
+    let cells = 0, corridors = 0
+    for (let seed = 0; seed < 300; seed++) {
+      const route = solveMaze(generateMaze(SIZE, SIZE, mulberry32(seed)), CELL)
+      const turns = route.filter((p, i) => i > 1 && (p.x === route[i - 1].x) !== (route[i - 1].x === route[i - 2].x)).length
+      cells += route.length - 1
+      corridors += turns + 1
+    }
+    expect(cells / corridors).toBeGreaterThan(3)
+  })
   test('the seed decides the maze', () => {
     expect(generateMaze(SIZE, SIZE, mulberry32(42))).toEqual(maze)
     expect(generateMaze(SIZE, SIZE, mulberry32(43))).not.toEqual(maze)

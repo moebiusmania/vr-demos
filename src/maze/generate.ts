@@ -25,15 +25,19 @@ export function neighbours(maze: Maze, x: number, z: number): [number, number][]
   return STEPS.filter(s => !maze.cells[z][x][s.side]).map(s => [x + s.dx, z + s.dz])
 }
 
+/** Corridors run at least this many cells before they turn, where there is room. */
+const MIN_CORRIDOR = 4
+
 /** Depth-first carving from (0, 0). Exactly one route joins any two cells. */
 export function generateMaze(width: number, height: number, rng: () => number): Maze {
   const cells = Array.from({ length: height }, () =>
     Array.from({ length: width }, (): Cell => ({ n: true, e: true, s: true, w: true })))
   const visited = new Set([0])
-  const stack: [number, number][] = [[0, 0]]
+  // Each cell with the step that led into it, and how many cells in a row went that way.
+  const stack: { x: number; z: number; way?: (typeof STEPS)[number]; run: number }[] = [{ x: 0, z: 0, run: 0 }]
 
   while (stack.length) {
-    const [x, z] = stack[stack.length - 1]
+    const { x, z, way, run } = stack[stack.length - 1]
     const open = STEPS.filter(({ dx, dz }) => {
       const nx = x + dx, nz = z + dz
       return nx >= 0 && nz >= 0 && nx < width && nz < height && !visited.has(nz * width + nx)
@@ -42,11 +46,12 @@ export function generateMaze(width: number, height: number, rng: () => number): 
       stack.pop()
       continue
     }
-    const { side, opposite, dx, dz } = open[Math.floor(rng() * open.length)]
+    const next = way && run < MIN_CORRIDOR && open.includes(way) ? way : open[Math.floor(rng() * open.length)]
+    const { side, opposite, dx, dz } = next
     cells[z][x][side] = false
     cells[z + dz][x + dx][opposite] = false
     visited.add((z + dz) * width + x + dx)
-    stack.push([x + dx, z + dz])
+    stack.push({ x: x + dx, z: z + dz, way: next, run: next === way ? run + 1 : 1 })
   }
   return { width, height, cells }
 }
