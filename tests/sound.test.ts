@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { RIDE_TIME } from '../src/ride/timetable'
 import { CHIME, FANFARE, JINGLE, Music, type Due, type Score } from '../src/sound/music'
 import { BASS, MELODY, parse, TUNE_BEATS } from '../src/sound/tune'
+import { EFFECTS, note, RATE, room, wave } from '../src/sound/waves'
 
 describe('the tune', () => {
   test('reads lengths, thirds, chords and rests', () => {
@@ -78,5 +79,66 @@ describe('music', () => {
       expect(phrase[0].at).toBe(0)
       expect(Math.max(...phrase.map(n => n.at))).toBeLessThan(2.5)
     }
+  })
+})
+
+const peak = (wave: Float32Array) => wave.reduce((most, v) => Math.max(most, Math.abs(v)), 0)
+
+/** How much of one frequency is in a sound. */
+function strength(wave: Float32Array, hz: number): number {
+  const w = 2 * Math.PI * hz / RATE
+  let re = 0, im = 0
+  for (let i = 0; i < wave.length; i++) {
+    re += wave[i] * Math.cos(w * i)
+    im += wave[i] * Math.sin(w * i)
+  }
+  return Math.hypot(re, im)
+}
+
+describe('waves', () => {
+  const instruments = ['box', 'glock', 'piano', 'pluck', 'shaker', 'block'] as const
+  const all = new Map([
+    ...EFFECTS.map(name => [name, wave(name)] as const),
+    ...instruments.map(name => [name, note(name, 81).data] as const),
+  ])
+  for (const [name, data] of all) {
+    test(`${name} is a clean, short sound`, () => {
+      expect(data.every(Number.isFinite)).toBe(true)
+      expect(peak(data)).toBeGreaterThan(0.2)
+      expect(peak(data)).toBeLessThanOrEqual(1)
+      expect(data.length / RATE).toBeLessThan(3)
+      if (name === 'hiss') return // it goes round and round, see below
+      expect(Math.abs(data[0])).toBeLessThan(0.02) // or it would start or end with a click
+      expect(Math.abs(data[data.length - 1])).toBeLessThan(0.02)
+    })
+  }
+  test('the hiss has no seam', () => {
+    const hiss = wave('hiss')
+    const steps = hiss.map((v, i) => Math.abs(v - hiss[(i + 1) % hiss.length]))
+    expect(steps[steps.length - 1]).toBeLessThanOrEqual(steps.slice(0, -1).reduce((a, b) => Math.max(a, b)))
+    const power = (from: number) => Math.sqrt(hiss.slice(from, from + 4000).reduce((sum, v) => sum + v * v, 0) / 4000)
+    expect(power(0) / power(hiss.length >> 1)).toBeGreaterThan(0.6) // and no dip where the ends were joined
+  })
+  test('notes are in tune, also between the computed ones', () => {
+    for (const midi of [79, 81, 82]) {
+      const { data, rate } = note('box', midi)
+      const wanted = 440 * 2 ** ((midi - 69) / 12)
+      let best = 0, most = 0
+      for (let hz = 0.8 * wanted; hz < 7 * wanted; hz *= 1.004) {
+        const found = strength(data.subarray(0, 8000), hz / rate)
+        if (found > most) [best, most] = [hz, found]
+      }
+      expect(Math.abs(best / wanted - 1)).toBeLessThan(0.01)
+    }
+  })
+  test('are made on first use, then kept', () => {
+    expect(wave('tick') === wave('tick')).toBe(true)
+    expect(note('box', 81).data === note('box', 81).data).toBe(true)
+    expect(note('box', 81).data === note('box', 80).data).toBe(true) // the same sound, played faster
+  })
+  test('the room echoes differently in each ear, and dies away', () => {
+    const [left, right] = room()
+    expect(left.every((v, i) => v === right[i])).toBe(false)
+    expect(peak(left.subarray(left.length - 1000))).toBeLessThan(0.02 * peak(left))
   })
 })

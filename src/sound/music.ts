@@ -84,3 +84,7 @@ export const JINGLE = phrase('box', 0.9, [[0, 74], [0.09, 78], [0.18, 81], [0.27
 
 /** Somebody pressed: here we go. */
 export const CHIME = phrase('box', 0.8, [[0, 81], [0.13, 86], [0.26, 90]])
+
+/** Every note that can come up, so that they can be made ahead of time. */
+export const everyNote = (): { instrument: Instrument; midi: number }[] =>
+  [...Object.values(SCORES).flatMap(s => s.hits), ...FANFARE, ...JINGLE, ...CHIME]
