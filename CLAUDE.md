@@ -34,10 +34,10 @@ Use the `caveman` MCP tools and `rtk` whenever they are available, to reduce tok
 
 **Stereo (`src/stereo/`).** `cardboard-stereo.ts` patches `renderer.render` to go through `LensStereoEffect`; `guard.ts` decides when to bypass it. The defaults in `tuning.ts` were confirmed on a device (tag `baseline-stereo-v1`): don't change them without testing on one. Eye targets are flagged `isXRRenderTarget` so three.js tone-maps into them.
 
-**Baked and live.** The hub and the cube's desk are path-traced panoramas projected onto proxy meshes from the eye point (`world/backdrop.ts`): no lights, no tone mapping. This only looks right from `EYE`, so the visitor doesn't walk there. The labyrinth, the characters and the Home token are live models with vertex-colour shading, lit by an `.hdr` of the same room. Both use the Khronos Neutral tone curve, so they match.
+**Baked and live.** The hub and the cube's desk are path-traced panoramas projected onto proxy meshes from the eye point (`world/backdrop.ts`): no lights, no tone mapping. This only looks right from `EYE`, so the visitor doesn't walk there. The labyrinth, the characters and the Home token are live models with vertex-colour shading, lit by an `.hdr` of the same room. The train ride is a third kind (`art/ride.py`): the visitor moves through the whole room, so its light is baked onto simplified models, as a texture for the room and vertex colours for the track; whatever the route never shows is cut away. After changing the route in `art/route.py`, rebuild `train`, which also writes the path the app follows into `train.glb`. Both use the Khronos Neutral tone curve, so they match.
 
 **Art (`art/`).** `art/build.sh [task…]` renders everything into `public/`. Crop angles are shared with the app through `src/world/views.json`. World data is in place-local metres; Blender (x, y, z) is three.js (x, z, -y).
 
-**Pure logic** lives in `src/maze/`, `src/input/` and `src/platform/`, and `tests/` covers it. Platform wrappers feature-detect and swallow failures, because Safari lacks several of these APIs.
+**Pure logic** lives in `src/maze/`, `src/ride/`, `src/input/` and `src/platform/`, and `tests/` covers it. Platform wrappers feature-detect and swallow failures, because Safari lacks several of these APIs.
 
 **Three.js version.** `three` is aliased to `super-three@0.184.0`, the build A-Frame 1.8 expects. Import `three` and `three/examples/jsm/...` normally, but don't upgrade it independently of A-Frame.

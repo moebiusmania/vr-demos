@@ -13,7 +13,9 @@ from mathutils import Vector
 
 import characters
 import kit
+import ride
 import room
+import route
 import studio
 from kit import (ball, cardboard, circle, empty, lathe, lettering, material, place, plastic, rbox,
                  rcyl, rect, rounded, slab, star, torus, tube, wood)
@@ -155,38 +157,43 @@ def hub():
     s = Set(room.stage("Hub", -0.55, -0.15, room.RUG_TOP))
     bpy.context.view_layer.update()
 
-    left = s.group("SetCube", (-1.5, 3.15, 0), 0.4)
+    left = s.group("SetCube", (-2.45, 2.65, 0), 0.72)
     drum(s, left, 0.8, 0.62)
     sign(s, left, "Spinning cube", "#f2503f", (0, 0.82, 2.22), 2.15, 0.52, 0.31)
     cube = characters.build_cube(s.coll, "ActorCube")
     s.actor(cube)
-    cube.location, cube.scale, cube.rotation_euler = (-1.5, 3.15, 0.62), (0.82,) * 3, (0, 0, 0.4)
+    cube.location, cube.scale, cube.rotation_euler = (-2.45, 2.65, 0.62), (0.82,) * 3, (0, 0, 0.72)
 
-    right = s.group("SetLabyrinth", (1.5, 3.15, 0), -0.4)
+    middle = s.group("SetTrain", (0, 4.2, 0))
+    mini_ride(s, middle)
+    sign(s, middle, "Toy train", "#8a63d2", (0, 1.2, 2.5), 1.95, 0.58, 0.38, ("#ff8a2b", "#12b5ae"))
+
+    right = s.group("SetLabyrinth", (2.45, 2.65, 0), -0.72)
     big_book(s, right, (1.95, 1.65, 0.3), "#2f7fd6", (0, 0, 0), 0.1)
     big_book(s, right, (1.8, 1.55, 0.26), "#ffb52e", (0.03, 0.02, 0.3), -0.09)
     mini_maze(s, right, (0, 0, 0.56))
     sign(s, right, "Labyrinth", "#3a63c8", (0, 0.95, 2.22), 1.75, 0.52, 0.34, ("#4cc38a", "#ff5b4a"))
     st = characters.build_star(s.coll, "ActorStar")
     s.actor(st)
-    st.location, st.scale, st.rotation_euler = (1.5 + 0.35, 3.15 - 0.35, 1.28), (0.42,) * 3, (0, 0, -0.4)
+    st.location, st.scale, st.rotation_euler = (2.45 + 0.35, 2.65 - 0.35, 1.28), (0.42,) * 3, (0, 0, -0.72)
 
-    hint = s.group("SetHint", (0, 3.75, 0))
-    s.put(slab("HintBoard", [rect(1.24, 0.82, 0.1)], 0.05, cardboard(), 0.01, 2), (0, 0.03, 1.12), (0, 0.03, 0), hint)
-    s.put(lettering("HintWords", "Look at a toy,\npress A\nor tap", 0.205, plastic("hint_ink", "#3b2350", 0.5), 0.03, 0.006, spacing=1.04, line=1.0, inset=0.011), (0, -0.012, 1.13), (0, 0.03, 0), hint)
-    crayon(s, hint, "#ff8a2b", 1.72, 0.08, (0, 0.14, 0))
+    hint = s.group("SetHint", (0, 2.75, 0))  # a card leaning on a crayon, low enough to see the train over it
+    lean = (-0.42, 0, 0.03)
+    s.put(slab("HintBoard", [rect(1.62, 0.56, 0.09)], 0.05, cardboard(), 0.01, 2), (0, 0.03, 0.27), lean, hint)
+    s.put(lettering("HintWords", "Look at a toy,\npress A or tap", 0.2, plastic("hint_ink", "#3b2350", 0.5), 0.03, 0.006, spacing=1.04, line=0.98, inset=0.011), (0, -0.01, 0.285), lean, hint)
+    crayon(s, hint, "#ff8a2b", 1.5, 0.08, (-0.72, 0.3, 0.08), (0, math.pi / 2, 0.05))
 
     # Theatre light: a soft key from the front, so faces and lettering read against the sunset.
     # It is linked to the playsets alone, so it leaves the room's own light untouched.
     key = studio.light("AREA", "HubKey", 230, "#fff0dc", s.root.matrix_world @ Vector((-2.2, -2.2, 5.6)), s.root.matrix_world @ Vector((0, 3.4, 0.9)), s.coll, size=2.6)
     lit = bpy.data.collections.new("KeyLit")
     key.light_linking.receiver_collection = lit
-    for group in (left, right, hint, *s.actors):
+    for group in (left, middle, right, hint, *s.actors):
         for ob in kit.descendants(group):
             if ob.type == "MESH":
                 lit.objects.link(ob)
 
-    rings = s.prop("Rings", (-4.7, 4.3, 0), 0.2)
+    rings = s.prop("Rings", (-2.9, 6.9, 0), 0.2)
     s.put(rcyl("RingBase", 1.0, 0.24, bpy.data.materials["bedwood"], 0.09, 64), parent=rings)
     s.put(rcyl("RingPole", 0.15, 2.9, bpy.data.materials["bedwood"], 0.1, 32), parent=rings)
     z = 0.24
@@ -196,21 +203,19 @@ def hub():
         z += minor * 1.9
     s.put(ball("RingTop", 0.27, room.toy(5), 40, 20), (0, 0, 2.85), parent=rings)
 
-    b = s.prop("BeachBall", (4.9, 5.1, 1.15), 0.5)
+    b = s.prop("BeachBall", (3.0, 6.9, 1.15), 0.5)
     beach_ball(s, b, 1.15)
 
     blocks = s.prop("Blocks", (5.3, 0.6, 0), -1.3)
     for (x, y, z, yaw, letter, c) in ((-0.62, 0, 0.6, 0.12, "V", 2), (0.68, 0.1, 0.6, -0.1, "R", 0), (0.0, 0.02, 1.8, 0.24, "?", 1)):
         letter_block(s, blocks, (x, y, z), yaw, letter, c)
 
-    train(s, s.prop("Train", (-5.4, -0.9, 0), 1.15))
-
-    glass = [("#4fc3ff", (2.35, 1.35)), ("#ff8a5c", (2.75, 1.72)), ("#8be08f", (-2.5, 1.25)), ("#c58bff", (0.75, 1.95))]
+    glass = [("#4fc3ff", (1.1, 1.8)), ("#ff8a5c", (0.72, 1.45)), ("#8be08f", (-2.3, 1.1)), ("#c58bff", (-1.3, 2.5))]
     for i, (c, (x, y)) in enumerate(glass):
         rad = 0.15 + 0.03 * (i % 3)
         marble = material("marble_" + c[1:], c, 0.02, transmission=0.85, coat=1.0)
         s.put(ball("Marble", rad, marble, 40, 20), (0, 0, 0), parent=s.prop("MarbleAt", (x, y, rad)))
-    for c, x, y, yaw in (("#8a63d2", -3.1, 2.1, 0.9), ("#ff8a2b", 3.3, 1.9, -0.5), ("#4cc38a", 1.4, -3.2, 0.3)):
+    for c, x, y, yaw in (("#8a63d2", -4.4, 1.1, 0.9), ("#ff8a2b", 4.5, 0.9, -0.5), ("#4cc38a", 1.4, -3.2, 0.3)):
         e = s.prop("CrayonAt", (x, y, 0.15), yaw)
         crayon(s, e, c, 2.2, 0.15, (0, 0, 0), (0, math.pi / 2, 0))
     top = s.prop("Top", (-2.6, -3.6, 0), 0.0)
@@ -240,24 +245,30 @@ def letter_block(s, parent, loc, yaw, letter, c, size=1.2):
         s.put(lettering("Letter", letter, size * 0.78, tint, 0.06, 0.014), (0, -size / 2, 0), parent=e)
 
 
-def train(s, parent):
-    w = bpy.data.materials["bedwood"]
-    y = 0.0
-    for i, (c, cab) in enumerate(((0, True), (2, False), (3, False))):
-        s.put(rbox("Wagon", (1.0, 1.7, 0.3), w, 0.07), (0, y, 0.52), parent=parent)
-        for sx in (-1, 1):
-            for dy in (-0.52, 0.52):
-                s.put(rcyl("Wheel", 0.34, 0.16, room.toy(1), 0.05, 40), (sx * 0.6 - 0.08, y + dy, 0.34), (0, math.pi / 2, 0), parent)
-        if cab:
-            s.put(rcyl("Boiler", 0.42, 1.0, room.toy(c), 0.08, 48), (0, y + 0.12, 1.06), (math.pi / 2, 0, 0), parent)
-            s.put(rbox("Cab", (0.95, 0.62, 1.15), room.toy(6), 0.08), (0, y + 0.5, 1.2), parent=parent)
-            s.put(rbox("CabRoof", (1.15, 0.85, 0.14), room.toy(1), 0.06), (0, y + 0.5, 1.85), parent=parent)
-            s.put(rcyl("Funnel", 0.17, 0.5, room.toy(5), 0.05, 32, top=1.35), (0, y - 0.55, 1.4), parent=parent)
-        else:
-            s.put(rbox("Load", (0.92, 1.5, 0.5), room.toy(c), 0.08), (0, y, 0.9), parent=parent)
-            for j in range(4):
-                s.put(ball("Cargo", 0.27, room.toy(i * 3 + j), 32, 16), ((-0.2 if j % 2 else 0.2), y - 0.5 + j * 0.34, 1.2), parent=parent)
-        y += 1.95
+MINI = 0.24  # the size of the hub's train next to the real one
+
+
+def mini_ride(s, parent):
+    """The train ride as a tabletop toy. Its engine is live, so the app needs the path: see proxies()."""
+    s.put(rbox("MiniTable", (3.0, 2.3, 0.3), wood("blockwood", "#f3cf98", "#dba964", 0.35), 0.1, 5), (0, 0, 0.15), parent=parent)
+    s.put(rbox("MiniLawn", (2.84, 2.14, 0.06), plastic("mini_base", "#8fd6a4", 0.6), 0.028, 4), (0, 0, 0.31), parent=parent)
+    top = empty("MiniTop", (0, 0, MINI_TOP), scale=MINI, parent=parent, coll=s.coll)
+    frames, length = route.samples(route.MINI, 1)
+    s.put(ride.track(frames, length, every=1), parent=top)
+    r = kit.rnd(8)
+    for i in range(0, len(frames), 7):
+        x, y, z = frames[i]["at"]
+        if z < 1.1:
+            continue
+        tall, tone = z - 0.35, r.randrange(8)
+        s.put(rbox("MiniFoot", (1.7, 1.7, 0.4), room.toy(tone, 0.4), 0.1, 3), (x, y, 0.2), (0, 0, r.uniform(0, 1.5)), top)
+        s.put(rcyl("MiniPillar", 0.42, tall, room.toy(tone + 3, 0.4), 0.08, 24), (x, y, 0), parent=top)
+    for x, y, h, c in ((0.6, 0.4, 2.6, 3), (-1.3, -0.5, 1.9, 6), (1.9, -0.7, 1.6, 3)):  # two cones make a toy tree
+        s.put(rcyl("MiniTrunk", 0.18, 0.6, bpy.data.materials["bedwood"], 0.04, 16), (x, y, 0), parent=top)
+        s.put(lathe("MiniTree", [(0, 0.45), (0.75, 0.45), (0.82, 0.55), (0.42, h * 0.6), (0.58, h * 0.6 + 0.08), (0.1, h), (0, h + 0.03)], room.toy(c, 0.5), 32), (x, y, 0), parent=top)
+
+
+MINI_TOP = 0.35
 
 
 def cube_stage():

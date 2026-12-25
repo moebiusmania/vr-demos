@@ -26,7 +26,8 @@ def toy(i, rough=0.3):
     return plastic("toy_" + c[1:], c, rough)
 
 
-def build(seed=4):
+def build(seed=4, doors=(4,), cushions=(0, 0, 0.05)):
+    """doors: the sides of the teepee left open, by number. cushions: shift of the pile inside it, and how much each lies above the last."""
     r = kit.rnd(seed)
     coll = kit.collection("Room")
     root = empty("RoomRoot", scale=SCALE, coll=coll)
@@ -44,7 +45,7 @@ def build(seed=4):
     desk(put, r, coll)
     shelf(put, r, coll)
     rocket(put, coll)
-    teepee(put, r, coll)
+    teepee(put, r, coll, doors, cushions)
     teddy(put, coll)
     mobile(put, coll)
     fairy_lights(put, copy)
@@ -234,6 +235,8 @@ def pillow(put, loc, rot, mat, size=(0.52, 0.36, 0.15), parent=None):
         grids.append(g)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bm.calc_volume(signed=True) < 0:  # it guesses which side is out, and is sometimes wrong
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     return put(kit.mesh_object("Pillow", bm, mat), loc, rot, parent)
 
 
@@ -358,7 +361,7 @@ def rocket(put, coll):
     put(slab("RocketStar", [rounded(star(0.06, 0.5), 0.01)], 0.012, toy(1), 0.004), (0, -0.312, 0.48), parent=k)
 
 
-def teepee(put, r, coll):
+def teepee(put, r, coll, doors, cushions):
     canvas = fabric("canvas", "#f7ead0", 60, 0.9, 0.3)
     pole = wood("pole", "#d9a566", "#a9703a", 1.5)
     k = empty("Teepee", (-1.55, -1.45, 0), rot=(0, 0, -0.75), parent=bpy.data.objects["RoomRoot"], coll=coll)
@@ -370,7 +373,7 @@ def teepee(put, r, coll):
     for i in range(n):
         a, b = Vector((*ring[i], 0.01)), Vector((*ring[(i + 1) % n], 0.01))
         apex = Vector((0, 0, top))
-        front = i == 4  # the side facing -Y stays open as a doorway
+        front = i in doors  # 4 faces -Y
         spans = [(0, 0.26), (0.74, 1)] if front else [(0, 1)]
         for s0, s1 in spans:
             rows, cols = 14, 8
@@ -395,7 +398,7 @@ def teepee(put, r, coll):
     tent = put(kit.mesh_object("Canvas", bm, canvas), parent=k)
     tent.modifiers.new("Thick", "SOLIDIFY").thickness = 0.008
     for i, c in enumerate(("#ff6f5e", "#5bb8d6", "#ffd35c")):
-        pillow(put, (-0.25 + i * 0.26, 0.12 - 0.1 * (i % 2), 0.13 + 0.05 * i), (0.5, 0.2 * (i - 1), 0.4 * i), fabric("cushion_" + c[1:], c, 80), (0.36, 0.34, 0.14), k)
+        pillow(put, (cushions[0] - 0.25 + i * 0.26, cushions[1] + 0.12 - 0.1 * (i % 2), 0.13 + cushions[2] * i), (0.5, 0.2 * (i - 1), 0.4 * i), fabric("cushion_" + c[1:], c, 80), (0.36, 0.34, 0.14), k)
     bulb = material("bulb", "#fff0cf", 0.3, emit="#ffbe6b", strength=1.0)
     for i in range(9):
         t = i / 8

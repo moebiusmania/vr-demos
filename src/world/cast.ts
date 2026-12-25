@@ -1,4 +1,5 @@
-import { Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3, type Object3D, type Sprite } from 'three'
+import { Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3, type ColorRepresentation, type Object3D, type Sprite } from 'three'
+import type { Timetable } from '../ride/timetable'
 import { character } from './assets'
 import { contactShadow, ease, glow } from './effects'
 
@@ -113,6 +114,63 @@ export class StarToy {
   dispose(): void {
     this.body.traverse(o => { if (o instanceof Mesh) (o.material as MeshStandardMaterial).dispose() })
     this.halo.material.dispose()
+  }
+}
+
+const AXLE = 0.78 // m from the middle of a car to each pair of wheels
+const WHEEL = 0.3 // m, radius
+
+/** One car of the wooden train, standing on the track. Its root points along -z. */
+export class Car {
+  readonly root: Group = new Group()
+  readonly up = new Vector3()
+  readonly ahead = new Vector3()
+  private readonly wheels: Object3D[]
+  private readonly key: Object3D | undefined
+  private readonly right = new Vector3()
+  private readonly basis = new Matrix4()
+
+  /** paint: another colour for the wagon's sides. */
+  static async load(kind: 'Engine' | 'Wagon', paint?: ColorRepresentation): Promise<Car> {
+    const model = await character(kind)
+    let own: MeshStandardMaterial | null = null
+    if (paint) model.traverse(o => {
+      if (!(o instanceof Mesh) || (o.material as MeshStandardMaterial).name !== 'wagon_paint') return
+      own ??= (o.material as MeshStandardMaterial).clone()
+      own.color.set(paint)
+      o.material = own
+    })
+    return new Car(model, own)
+  }
+
+  private constructor(model: Object3D, private readonly own: MeshStandardMaterial | null) {
+    this.wheels = model.children.filter(o => o.name.startsWith('Wheel'))
+    this.key = model.children.find(o => o.name.startsWith('Winder'))
+    this.root.add(model)
+  }
+
+  /** Stand on the track with the middle this far along it. */
+  place(track: Timetable, distance: number): void {
+    const back = track.pose(distance - AXLE), front = track.pose(distance + AXLE)
+    this.ahead.copy(front.at).sub(back.at).normalize()
+    this.root.position.copy(front.at).add(back.at).multiplyScalar(0.5)
+    const bank = (front.bank + back.bank) / 2
+    this.right.set(-this.ahead.z, 0, this.ahead.x).normalize()
+    this.up.crossVectors(this.right, this.ahead)
+    this.right.applyAxisAngle(this.ahead, bank)
+    this.up.applyAxisAngle(this.ahead, bank)
+    this.root.quaternion.setFromRotationMatrix(this.basis.makeBasis(this.right, this.up, this.ahead.clone().negate()))
+  }
+
+  /** travelled: metres since the last frame. The key keeps ticking round while the train waits. */
+  roll(dt: number, travelled: number): void {
+    for (const wheel of this.wheels) wheel.rotation.x -= travelled / WHEEL
+    if (this.key) this.key.rotation.z += 0.5 * dt + 0.9 * travelled
+  }
+
+  /** Shapes and materials are shared with every other car, except a repainted one. */
+  dispose(): void {
+    this.own?.dispose()
   }
 }
 

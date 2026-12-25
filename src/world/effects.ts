@@ -44,7 +44,12 @@ function sizeInMetres(points: Points, material: ShaderMaterial): void {
   }
 }
 
-export interface Motes { points: Points; update(time: number): void; dispose(): void }
+export interface Motes {
+  points: Points
+  /** around: keep the dust about this point, for a visitor who travels. */
+  update(time: number, around?: Vector3): void
+  dispose(): void
+}
 
 /** Dust drifting in the light. Close specks are what makes the depth of a place readable. */
 export function motes(count: number, size: Vector3, color: ColorRepresentation, scale = 1): Motes {
@@ -57,8 +62,10 @@ export function motes(count: number, size: Vector3, color: ColorRepresentation, 
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(positions, 3))
   const material = new ShaderMaterial({
-    uniforms: { time: { value: 0 }, color: { value: new Color(color) }, scale: { value: scale } },
+    uniforms: { time: { value: 0 }, color: { value: new Color(color) }, scale: { value: scale }, around: { value: new Vector3() }, box: { value: new Vector3() } },
     vertexShader: /* glsl */ `
+      uniform vec3 around;
+      uniform vec3 box;
       uniform float time;
       uniform float scale;
       uniform float height;
@@ -67,6 +74,7 @@ export function motes(count: number, size: Vector3, color: ColorRepresentation, 
         vec3 p = position;
         float seed = fract(sin(dot(position, vec3(12.9, 78.2, 37.7))) * 43758.5);
         p += vec3(sin(time * 0.21 + seed * 40.0), sin(time * 0.17 + seed * 90.0), cos(time * 0.19 + seed * 60.0)) * 0.35;
+        if (box.x > 0.0) p = around + mod(p - around, box) - box * 0.5; // the same specks, over and over
         vec4 view = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * view;
         gl_PointSize = height * clamp(scale * (0.5 + seed) * 0.0205 / -view.z, 0.002, 0.033);
@@ -88,7 +96,12 @@ export function motes(count: number, size: Vector3, color: ColorRepresentation, 
   sizeInMetres(points, material)
   return {
     points,
-    update: time => { material.uniforms.time.value = time },
+    update(time, around) {
+      material.uniforms.time.value = time
+      if (!around) return
+      material.uniforms.around.value.copy(around)
+      material.uniforms.box.value.copy(size)
+    },
     dispose: () => { geometry.dispose(); material.dispose() },
   }
 }

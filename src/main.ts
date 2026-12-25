@@ -11,7 +11,7 @@ import { preload } from './world/assets'
 import { Director } from './world/director'
 
 /** Links such as ?demo=labyrinth&seed=7 open a demo straight after the start screen. */
-const DEMOS: Record<string, Place> = { cube: 'spinning-cube', labyrinth: 'labyrinth' }
+const DEMOS: Record<string, Place> = { cube: 'spinning-cube', train: 'train', labyrinth: 'labyrinth' }
 
 const byId = <T extends HTMLElement>(id: string) => {
   const el = document.getElementById(id)

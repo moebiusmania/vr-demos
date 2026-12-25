@@ -41,6 +41,10 @@ describe('toWorldDelta', () => {
 })
 
 describe('Focus', () => {
+  test('flicks step through three toys, one at a time, and stop at the ends', () => {
+    const f = new Focus(3)
+    expect([-1, 1, 1, 1, -1].map(flick => f.update(-1, flick))).toEqual([0, 1, 2, 2, 1])
+  })
   test('follows the gaze', () => {
     const f = new Focus(2)
     expect(f.update(-1, 0)).toBe(-1)

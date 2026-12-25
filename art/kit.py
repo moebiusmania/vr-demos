@@ -380,14 +380,14 @@ def shade(ob, angle=35):
     return ob
 
 
-def lettering(name, body, size, mat, depth=0.05, bevel=0.012, spacing=1.0, align="CENTER", line=1.0, inset=0.0):
+def lettering(name, body, size, mat, depth=0.05, bevel=0.012, spacing=1.0, align="CENTER", line=1.0, inset=0.0, detail=6):
     """Extruded words standing in XZ, facing -Y. A little inset keeps small letters open."""
     cu = bpy.data.curves.new(name, "FONT")
     cu.font = next((f for f in bpy.data.fonts if f.filepath == FONT_PATH), None) or bpy.data.fonts.load(FONT_PATH)
     cu.body, cu.size, cu.align_x, cu.align_y = body, size, align, "CENTER"
     cu.space_character, cu.space_line = spacing, line
     cu.extrude, cu.bevel_depth, cu.bevel_resolution = max(depth / 2 - bevel, 0), bevel, 3
-    cu.resolution_u, cu.offset = 6, -inset
+    cu.resolution_u, cu.offset = detail, -inset
     ob = bpy.data.objects.new(name, cu)
     cu.materials.append(mat)
     return upright(ob)

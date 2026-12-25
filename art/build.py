@@ -19,7 +19,9 @@ from mathutils import Matrix, Vector
 import characters
 import kit
 import labyrinth
+import ride
 import room
+import route
 import sets
 import studio
 
@@ -50,7 +52,10 @@ def border(crop):
 def scene_for(place_name):
     """Room, set and light for one place. Returns (set or None, eye position, yaw)."""
     kit.reset()
-    _, coll = room.build()
+    _, coll = room.build(**(ride.OPEN if place_name == "train" else {}))
+    if place_name == "train":  # only its light is rendered from one point: the middle of the ride
+        room.light_room("dusk", coll)
+        return None, (0, -0.35 * room.SCALE, 0.6 * room.SCALE), 0.0
     if place_name == "labyrinth":
         room.light_room("night", coll)
         return None, (0.75 * room.SCALE, -0.35 * room.SCALE, EYE), 0.0
@@ -80,7 +85,7 @@ def render_place(place_name, what):
         return
     if what == "room" and s:
         hide_from_camera(s.near.values())  # the clean plate behind the foreground set
-    crop = VIEWS[place_name].get(what)
+    crop = VIEWS.get(place_name, {}).get(what)
     studio.render(out(f"{place_name}-{what}.png"), border=border(crop) if crop else None)
 
 
@@ -139,7 +144,7 @@ def proxies(place_name):
     s, _, _ = scene_for(place_name)
     bpy.context.view_layer.update()
     inverse = s.root.matrix_world.inverted()
-    obs = [merged(n, [e], inverse, 6000 if n == "SetHint" else 14000) for n, e in s.near.items()]
+    obs = [merged(n, [e], inverse, {"SetHint": 6000, "SetTrain": 12000}.get(n, 14000)) for n, e in s.near.items()]
     obs.append(merged("Mid", s.mid, inverse, 22000))
     if place_name == "hub":
         ground = [(-45, -45), (45, -45), (45, 45), (-45, 45)]
@@ -148,10 +153,12 @@ def proxies(place_name):
     me = bpy.data.meshes.new("Ground")
     me.from_pydata([(x, y, 0) for x, y in ground], [], [(0, 1, 2, 3)])
     obs.append(kit.link(bpy.data.objects.new("Ground", me)))
-    export(os.path.join(WORLD, place_name + ".glb"), obs, export_normals=False, export_materials="NONE")
+    if place_name == "hub":  # the live engine on the little ride follows this
+        obs.append(ride.path_data("Path", *route.samples(route.MINI, 1)))
+    export(os.path.join(WORLD, place_name + ".glb"), obs, export_normals=False, export_materials="NONE", export_extras=True)
 
 
-MOVING = ("Eye", "Pupil", "Lid", "Arm", "Key")
+MOVING = ("Eye", "Pupil", "Lid", "Arm", "Key", "Wheel", "Winder")
 
 
 def fuse(root):
@@ -228,9 +235,9 @@ def plain(colors=()):
 def models():
     kit.reset()
     obs = []
-    for make in (characters.build_cube, characters.build_star, characters.build_home):
+    for make in (characters.build_cube, characters.build_star, characters.build_home, characters.build_engine, characters.build_wagon):
         obs += fuse(make())
-    plain({"home_wood": "#d9a05c"})
+    plain({"home_wood": "#d9a05c", "train_wood": "#e6b478"})
     export(os.path.join(WORLD, "characters.glb"), obs, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
 
 
@@ -257,6 +264,21 @@ def mat_texture():
     cam.data.type, cam.data.ortho_scale = "ORTHO", 4
     scene.view_settings.view_transform = "Standard"
     studio.render(out("labyrinth-mat.png"))
+
+
+def ride_world():
+    """The whole bedroom with its light baked in, and the track with its path."""
+    os.makedirs(RENDER, exist_ok=True)
+    obs, path = ride.build(RENDER, out("train-room.png"), 2048 if DRAFT else 4096, 16 if DRAFT else 64)
+    folder, uv = RENDER if DRAFT else WORLD, dict(export_texcoords=True, export_normals=False)
+    export(os.path.join(folder, "train-room.glb"), [o for o in obs if o.name.startswith("Room")], **uv)
+    export(os.path.join(folder, "train.glb"), [*(o for o in obs if not o.name.startswith("Room")), path], export_extras=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, **uv)
+
+
+def ride_track():
+    kit.reset()
+    ride.track_picture((1536, 640))
+    studio.render(out("train-track.png"))
 
 
 # ---------------------------------------------------------------- stills
@@ -357,9 +379,9 @@ def icon():
 
 
 TASKS = {
-    "models": models, "kit": kit_models, "mat": mat_texture, "title": title, "card": card, "icon": icon,
+    "models": models, "kit": kit_models, "mat": mat_texture, "train": ride_world, "train-track": ride_track, "title": title, "card": card, "icon": icon,
     "hero-portrait": lambda: hero(True), "hero-landscape": lambda: hero(False),
     "hub-proxies": lambda: proxies("hub"), "cube-proxies": lambda: proxies("cube"),
-    **{f"{p}-{w}": (lambda p=p, w=w: render_place(p, w)) for p, ws in (("hub", ("room", "set", "env")), ("cube", ("room", "set", "env")), ("labyrinth", ("room", "env"))) for w in ws},
+    **{f"{p}-{w}": (lambda p=p, w=w: render_place(p, w)) for p, ws in (("hub", ("room", "set", "env")), ("cube", ("room", "set", "env")), ("labyrinth", ("room", "env")), ("train", ("env",))) for w in ws},
 }
 TASKS[TASK]()

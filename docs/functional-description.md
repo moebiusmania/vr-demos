@@ -1,6 +1,6 @@
 # VR Demos: functional description
 
-Status as of 2026-12-25, commit `f447bb9`. Covers behaviour and tech stack only; for the visual design see [`style-guide.md`](style-guide.md).
+Status as of 2026-12-25, with the toy train. Covers behaviour and tech stack only; for the visual design see [`style-guide.md`](style-guide.md).
 
 ## 1. Purpose
 
@@ -37,6 +37,7 @@ Everything after the start screen works with a gamepad alone or with touch alone
 | --- | --- | --- | --- |
 | Pick a demo in the hub | Look at it, or push the left stick or D-pad sideways | Look at it | Look at it, or left/right arrow, A/D |
 | Open, confirm | A, or any button not listed here | Tap; a slow press also counts | Enter, Space |
+| Start the train | A, or any button not listed here | Tap | Enter, Space |
 | Walk in the labyrinth | Left stick or D-pad | Hold to walk forward | WASD, arrow keys |
 | Return to the hub | B or menu | Look down at the Home token and tap | Escape, Backspace |
 
@@ -46,7 +47,7 @@ The Home token also works with the gamepad's A button. A touch that moves more t
 
 | Parameter | Effect |
 | --- | --- |
-| `?demo=cube`, `?demo=labyrinth` | Opens that demo after the "Phone in the viewer?" sign, instead of the hub |
+| `?demo=cube`, `?demo=train`, `?demo=labyrinth` | Opens that demo after the "Phone in the viewer?" sign, instead of the hub |
 | `?seed=N` | Fixes the labyrinth's maze (see below) |
 | `?eyeSeparation=`, `?lensOffset=`, `?k1=`, `?k2=` | Lens tuning (see section 4) |
 
@@ -56,11 +57,38 @@ The user is the size of a toy in a child's bedroom. Each place is the same room 
 
 ### Hub
 
-Two toys stand side by side, one for each demo. The picked one lifts and lights up. Pressing with nothing picked makes both toys move, to show what can be chosen. The user stands still.
+Three toys stand in a half circle, one for each demo: the spinning cube, the toy train and the labyrinth. The picked one lifts and lights up. Pressing with nothing picked makes all toys move, to show what can be chosen. The user stands still. A small wind-up train keeps running round the middle toy.
 
 ### Spinning cube
 
 A rotating toy cube in front of the user, who stands still. It is used to check that the stereo image fuses correctly. The cube blinks and its eyes follow the user. The only interaction is going home.
+
+### Toy train
+
+A rollercoaster ride through the whole bedroom at sunset, in a wagon behind a wind-up engine. The user presses once to set off and then only looks around.
+
+| Aspect | Behaviour |
+| --- | --- |
+| Start | The train waits at the station until the user presses. Presses during the ride do nothing |
+| Length | Exactly 3 minutes and about 574 m, from standstill to standstill |
+| End | The train stops where it started, with confetti. Pressing again starts another ride |
+| Speed | From about 1 m/s on the climbs to about 13 m/s at the bottom of the largest drop |
+| View | The user moves and turns with the track. The horizon stays level: the wagon tips and leans, the view does not |
+| Going home | B works at any time. The Home token lies on the floor of the wagon, and can be used while the user looks down about 30° or more. On the three steepest drops it is out of reach for a few seconds |
+
+| Time | Place |
+| --- | --- |
+| 0:00 | Station on the rug, then round to the teddy |
+| 0:15 | Up a ramp of books onto the bed, and over the quilt |
+| 0:42 | Drop to the floor, through the teepee, and hops along the wall |
+| 0:55 | Up and over the station to the desk |
+| 1:20 | Slowly along the window |
+| 1:36 | Dive between the bookshelf and the teddy |
+| 1:45 | The long climb to the planets under the ceiling, almost to a stop |
+| 2:22 | The largest drop, about 33 m, then one and a half turns around the cardboard rocket |
+| 2:50 | Down over the rug and back into the station |
+
+The cube from the first demo rides in the last wagon, behind the user. There is no sound, as in the other demos.
 
 ### Labyrinth
 
@@ -158,11 +186,13 @@ The development server runs over HTTPS on the local network, because phones only
 | `src/stereo/` | Stereo rendering and lens correction |
 | `src/input/` | Gamepad, touch and keyboard controls |
 | `src/platform/` | Wrappers for browser features that may be missing |
+| `src/ride/` | The train's timetable: where it is at any moment of the ride, independent of A-Frame |
 | `src/maze/` | Maze generation, route solving, collision, autowalk and visibility, independent of A-Frame |
 | `art/` | Blender scripts that build every model and render |
 | `public/` | Icons, start screen images, models and renders |
-| `tests/` | Unit tests for maze logic, controls, platform wrappers, the stereo bypass rule and lens overrides |
+| `tests/` | Unit tests for maze logic, the train's timetable and track, controls, platform wrappers, the stereo bypass rule and lens overrides |
 
 ## 7. Open items
 
+- **Device check of the toy train.** It has only been tried in desktop Chromium with software rendering. Comfort, frame rate and memory use on an iPhone are not known. Of all places it is the one most likely to cause motion sickness.
 - **Device check of the 2026-12-25 rebuild.** Stereo comfort, frame rate and gamepad button mapping have not been recorded on a real iPhone. Tests so far used desktop Chrome with simulated touch, gamepad and motion sensors.

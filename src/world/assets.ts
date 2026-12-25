@@ -8,6 +8,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
 const FILES = {
   hub: ['hub-room.webp', 'hub-set.webp', 'hub.glb', 'hub.hdr', 'characters.glb', 'card.webp'],
   'spinning-cube': ['cube-room.webp', 'cube-set.webp', 'cube.glb', 'cube.hdr'],
+  train: ['train-room.webp', 'train-track.webp', 'train-room.glb', 'train.glb', 'train.hdr'],
   labyrinth: ['labyrinth-room.webp', 'labyrinth-mat.webp', 'labyrinth.glb', 'labyrinth.hdr'],
 }
 
@@ -32,7 +33,7 @@ export async function preload(place: keyof typeof FILES): Promise<void> {
 }
 
 /** An image whose pixels are already what the screen should show. */
-export async function picture(name: string, renderer: WebGLRenderer, mipmaps = false): Promise<Texture> {
+export async function picture(name: string, renderer: WebGLRenderer, mipmaps = false, anisotropy = 1): Promise<Texture> {
   const url = URL.createObjectURL(await file(name))
   try {
     const image = new Image()
@@ -43,6 +44,7 @@ export async function picture(name: string, renderer: WebGLRenderer, mipmaps = f
     texture.flipY = false
     texture.generateMipmaps = mipmaps // panoramas are shown about 1:1; pictures seen small need them
     texture.minFilter = mipmaps ? LinearMipmapLinearFilter : LinearFilter
+    texture.anisotropy = anisotropy // for surfaces seen at a slant
     texture.wrapS = RepeatWrapping
     texture.needsUpdate = true
     renderer.initTexture(texture) // upload now, while the iris is shut
@@ -60,7 +62,7 @@ export async function model(name: string): Promise<Group> {
 let characters: Promise<Group> | null = null
 
 /** The cast is in every place, so it is parsed once and shared. */
-export function character(name: 'Cube' | 'Star' | 'Home') {
+export function character(name: 'Cube' | 'Star' | 'Home' | 'Engine' | 'Wagon') {
   characters ??= model('characters.glb').catch(e => { characters = null; throw e })
   return characters.then(cast => {
     const found = cast.getObjectByName(name)

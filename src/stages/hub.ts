@@ -1,19 +1,23 @@
 import { DirectionalLight, Group, Mesh, Vector3, type ShaderMaterial } from 'three'
 import { Focus } from '../input/focus'
+import { Timetable, type RideData } from '../ride/timetable'
 import { environment, model, picture } from '../world/assets'
 import { projected, surroundings, VIEWS } from '../world/backdrop'
-import { CubeToy, StarToy } from '../world/cast'
+import { Car, CubeToy, StarToy } from '../world/cast'
 import { ease, motes } from '../world/effects'
 import { release, type Place, type Stage, type World } from './stage'
 
+const MINI = 0.24, MINI_TOP = 0.35 // the little ride's scale and height, as art/sets.py builds it
+const MINI_GAP = 2.75 // m of the real train between its engine and its wagon
 const GAZE_CONE = Math.cos(0.4) // a toy is looked at within this angle of its middle
 
-/** Golden hour on the rug. Two toys, each the way into a demo. */
+/** Golden hour on the rug. Three toys, each the way into a demo. */
 export async function hub(world: World): Promise<Stage> {
   const { renderer, scene } = world
-  const [room, front, shapes, light, cube, star] = await Promise.all([
+  const [room, front, shapes, light, cube, star, engine, wagon] = await Promise.all([
     picture('hub-room.webp', renderer), picture('hub-set.webp', renderer), model('hub.glb'),
     environment('hub.hdr', renderer), CubeToy.load(0.55), StarToy.load(0.55),
+    Car.load('Engine'), Car.load('Wagon'),
   ])
   scene.environment = light
   scene.environmentRotation.set(0, 0, 0)
@@ -34,8 +38,9 @@ export async function hub(world: World): Promise<Stage> {
 
   // Each toy hangs from a pivot at its own foot, so picking one can lift and swell it.
   const toys = ([
-    ['SetCube', 'spinning-cube', new Vector3(-1.5, 0, -3.15)],
-    ['SetLabyrinth', 'labyrinth', new Vector3(1.5, 0, -3.15)],
+    ['SetCube', 'spinning-cube', new Vector3(-2.45, 0, -2.65)],
+    ['SetTrain', 'train', new Vector3(0, 0, -4.2)],
+    ['SetLabyrinth', 'labyrinth', new Vector3(2.45, 0, -2.65)],
   ] as [string, Place, Vector3][]).map(([name, place, foot]) => {
     const material = projected(front, VIEWS.hub.set)
     const mesh = paint(name, material)
@@ -51,7 +56,14 @@ export async function hub(world: World): Promise<Stage> {
   toys[0].pivot.add(cube.root)
   star.root.position.set(0.35, 1.28, 0.35)
   star.root.scale.setScalar(0.42)
-  toys[1].pivot.add(star.root)
+  toys[2].pivot.add(star.root)
+
+  const track = new Timetable(JSON.parse(shapes.getObjectByName('Path')!.userData.ride) as RideData)
+  const little = new Group().add(engine.root, wagon.root)
+  little.position.y = MINI_TOP
+  little.scale.setScalar(MINI)
+  toys[1].pivot.add(little)
+  let travelled = 0, hurry = 1
 
   // The live toys share the theatre light the set was rendered with.
   const key = new DirectionalLight('#fff0dc', 1.9)
@@ -70,7 +82,7 @@ export async function hub(world: World): Promise<Stage> {
     reticle: { onTarget: false, distance: 3 },
     update({ dt, time, input, eye, gaze }) {
       const angles = toys.map(t => toward.copy(t.middle).sub(eye).normalize().dot(gaze))
-      const best = angles[0] > angles[1] ? 0 : 1
+      const best = angles.indexOf(Math.max(...angles))
       const gazed = angles[best] > GAZE_CONE ? best : -1
       const picked = focus.update(gazed, input.flick)
 
@@ -83,9 +95,16 @@ export async function hub(world: World): Promise<Stage> {
         toy.material.uniforms.gain.value.setScalar(1 + 0.16 * toy.picked)
       })
       cube.joy = picked === 0 ? 1 : 0
-      star.joy = picked === 1 ? 0.35 : 0
+      star.joy = picked === 2 ? 0.35 : 0
       cube.update(dt, eye)
       star.update(dt)
+      hurry = ease(hurry, picked === 1 ? 2 : 1, 3, dt)
+      const step = hurry * track.pose(travelled).pace * dt
+      travelled = (travelled + step) % track.length
+      ;[engine, wagon].forEach((car, i) => {
+        car.place(track, travelled - i * MINI_GAP)
+        car.roll(dt, step)
+      })
       dust.update(time)
       stage.reticle = { onTarget: gazed >= 0 && gazed === picked, distance: 3 }
 
@@ -96,8 +115,10 @@ export async function hub(world: World): Promise<Stage> {
     },
     dispose() {
       star.dispose()
+      engine.dispose()
+      wagon.dispose()
       dust.dispose()
-      release(root, new Set([cube.root, star.root, dust.points]))
+      release(root, new Set([cube.root, star.root, little, dust.points]))
       room.dispose()
       front.dispose()
     },

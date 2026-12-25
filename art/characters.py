@@ -1,4 +1,4 @@
-"""The two characters: Cube, a wind-up shape sorter, and the star that fell out of it.
+"""The cast: Cube, a wind-up shape sorter; the star that fell out of it; and the wooden train.
 
 Both are built facing -Y (toward the viewer), standing on z=0, about 1 m tall. Parts that
 move at runtime are separate named objects, so the web app can find them in the GLB.
@@ -195,6 +195,73 @@ def build_home(coll=None, name="Home"):
     place(slab("House", [kit.rect(0.25, 0.19, 0.03, 0, -0.07)], 0.05, cream, 0.012), (0, 0, 0.085), flat, root, coll)
     place(slab("Roof", [rounded([(-0.19, 0.0), (0.19, 0.0), (0, 0.175)], 0.035)], 0.06, red, 0.016), (0, 0, 0.09), flat, root, coll)
     place(slab("Door", [kit.rect(0.072, 0.115, 0.03, 0, -0.105)], 0.066, blue, 0.008), (0, 0, 0.09), flat, root, coll)
+    return root
+
+
+def wheels(root, coll):
+    """Four wheels that turn: named WheelA to WheelD, in the grooves of the track."""
+    sun, coral = plastic("cube_sun", SUN), plastic("cube_coral", CORAL)
+    for tag, sx, y in (("A", -1, 0.78), ("B", 1, 0.78), ("C", -1, -0.78), ("D", 1, -0.78)):
+        w = empty("Wheel" + tag, (sx * 0.62, y, 0.22), parent=root, coll=coll)
+        out = (0, sx * math.pi / 2, 0)
+        place(rcyl("Tyre", 0.3, 0.17, sun, 0.05, 28, 3), (-sx * 0.085, 0, 0), out, w, coll)
+        place(slab("Hub", [rounded(star(0.19, 0.5), 0.03, 2)], 0.05, coral, 0.012, 1), (sx * 0.095, 0, 0), (0, 0, sx * math.pi / 2), w, coll)
+
+
+def build_engine(coll=None, name="Engine"):
+    """The wind-up engine that pulls the ride. Points along +Y, ahead, with its wheels in the track's
+    grooves at z=0. It stays under eye height, so the visitor sees the way ahead over it.
+    Children: WheelA to WheelD, and Winder, the key, which turns about Y."""
+    ply = kit.wood("train_wood", "#f0c58b", "#c98f50", 1.0)
+    coral, sun, teal, violet = plastic("cube_coral", CORAL), plastic("cube_sun", SUN), plastic("cube_body", BODY), plastic("train_violet", "#8a63d2")
+    cream, brass = plastic("home_cream", CREAM), material("brass", "#ffbe4d", 0.24, metal=1.0)
+    along = (-math.pi / 2, 0, 0)  # turns +Z to +Y
+    root = empty(name, coll=coll)
+    put = lambda ob, loc=(0, 0, 0), rot=(0, 0, 0): place(ob, loc, rot, root, coll)
+    put(kit.rbox("Frame", (0.98, 2.5, 0.22), ply, 0.06, 3), (0, 0, 0.4))
+    put(rcyl("Boiler", 0.41, 1.5, coral, 0.09, 36, 4), (0, -0.24, 0.9), along)
+    for y in (0.08, 0.86):
+        put(torus("Hoop", 0.41, 0.032, sun, 36, 8, 1.4), (0, y, 0.9), along)
+    put(rcyl("Nose", 0.33, 0.09, cream, 0.035, 32, 3), (0, 1.22, 0.9), along)
+    put(slab("NoseStar", [rounded(star(0.21, 0.54), 0.03, 3)], 0.07, sun, 0.02, 2), (0, 1.32, 0.9), (0, 0, math.pi))
+    put(lathe("Funnel", [(0, 0), (0.12, 0), (0.115, 0.2), (0.17, 0.3), (0.19, 0.33), (0.17, 0.36), (0.12, 0.34), (0, 0.3)], violet, 28), (0, 0.92, 1.24))
+    put(ball("Dome", 0.17, sun, 28, 14, (1, 1, 0.85)), (0, 0.46, 1.29))
+    put(kit.rbox("Cab", (1.1, 0.78, 0.78), teal, 0.09, 3), (0, -0.72, 0.87))
+    put(kit.rbox("CabRoof", (1.3, 0.98, 0.12), sun, 0.055, 3), (0, -0.72, 1.3))
+    for s in (-1, 1):
+        put(rcyl("Window", 0.2, 0.03, cream, 0.01, 28, 2), (s * 0.545, -0.72, 0.92), (0, s * math.pi / 2, 0))
+        put(torus("WindowRim", 0.2, 0.035, sun, 28, 8), (s * 0.555, -0.72, 0.92), (0, math.pi / 2, 0))
+    put(tube("Hook", [(0, -1.2, 0.4), (0, -1.62, 0.4)], 0.05, brass, res=3, smooth=False))
+    key = empty("Winder", (0, -1.1, 1.0), parent=root, coll=coll)
+    place(rcyl("Shaft", 0.03, 0.2, brass, 0.008, 16, 2), (0, 0, 0), (math.pi / 2, 0, 0), key, coll)
+    for s in (-1, 1):
+        wing = place(torus("Wing", 0.1, 0.032, brass, 28, 8), (s * 0.115, -0.24, 0), (math.pi / 2, 0, 0), key, coll)
+        wing.scale = (1.15, 1, 1)
+    wheels(root, coll)
+    return root
+
+
+def build_wagon(coll=None, name="Wagon"):
+    """An open wagon to ride in, along +Y. The app paints wagon_paint, so each can have its own colour."""
+    ply = kit.wood("train_wood", "#f0c58b", "#c98f50", 1.0)
+    paint, sun, coral = plastic("wagon_paint", "#2f7fd6"), plastic("cube_sun", SUN), plastic("cube_coral", CORAL)
+    root = empty(name, coll=coll)
+    put = lambda ob, loc=(0, 0, 0), rot=(0, 0, 0): place(ob, loc, rot, root, coll)
+    w, l, floor, top = 1.42, 2.44, 0.58, 0.98
+    put(kit.rbox("Frame", (0.98, l + 0.06, 0.18), ply, 0.05, 3), (0, 0, 0.38))
+    put(kit.rbox("Floor", (w - 0.04, l - 0.04, 0.06), ply, 0.015, 1), (0, 0, floor - 0.03))
+    for s in (-1, 1):
+        put(kit.rbox("Side", (0.09, l, top - 0.44), paint, 0.035, 2), (s * (w / 2 - 0.045), 0, (top + 0.44) / 2))
+        put(kit.rbox("End", (w - 0.04, 0.09, top - 0.44), paint, 0.035, 2), (0, s * (l / 2 - 0.045), (top + 0.44) / 2))
+        for y in (-0.62, 0, 0.62):
+            put(slab("Star", [rounded(star(0.15, 0.52), 0.022, 2)], 0.045, sun, 0.012, 1), (s * (w / 2 + 0.008), y, 0.71), (0, 0, s * math.pi / 2))
+    edge = kit.rect(w - 0.09, l - 0.09, 0.14)
+    put(tube("Rim", [(x, y, top) for x, y in edge], 0.062, sun, cyclic=True, res=3, smooth=False))
+    put(kit.rbox("Bench", (w - 0.22, 0.52, 0.24), coral, 0.1, 3), (0, -0.84, floor + 0.12))
+    bar = [(-0.58, 0.8, top), (-0.58, 0.74, top + 0.05), (-0.46, 0.72, top + 0.1), (0.46, 0.72, top + 0.1), (0.58, 0.74, top + 0.05), (0.58, 0.8, top)]
+    put(tube("Bar", bar, 0.045, coral, res=4))
+    put(tube("Hook", [(0, -1.2, 0.4), (0, -1.62, 0.4)], 0.05, material("brass", "#ffbe4d", 0.24, metal=1.0), res=3, smooth=False))
+    wheels(root, coll)
     return root
 
 

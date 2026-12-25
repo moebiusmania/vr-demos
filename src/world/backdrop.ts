@@ -43,6 +43,24 @@ export function projected(map: Texture, crop: Crop = [-180, 180, -90, 90]): Shad
   })
 }
 
+/** A picture baked onto a model for good: shown as it is, wherever it is seen from. */
+export function painted(map: Texture): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { map: { value: map } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D map;
+      varying vec2 vUv;
+      void main() { gl_FragColor = vec4(texture2D(map, vUv).rgb, 1.0); }`,
+    toneMapped: false,
+  })
+}
+
 /** The far room, for everything without geometry of its own. */
 export function surroundings(map: Texture, radius: number, crop?: Crop): Mesh<SphereGeometry, ShaderMaterial> {
   const geometry = new SphereGeometry(radius, 48, 32)

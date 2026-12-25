@@ -1,6 +1,6 @@
 # Adding an experience
 
-How to add a third place next to the spinning cube and the labyrinth, so that it looks and behaves like part of the same app. Read [`style-guide.md`](style-guide.md) first; [`functional-description.md`](functional-description.md) says how the app behaves today.
+How to add a place next to the spinning cube, the toy train and the labyrinth, so that it looks and behaves like part of the same app. Read [`style-guide.md`](style-guide.md) first; [`functional-description.md`](functional-description.md) says how the app behaves today.
 
 ## 1. Decide before building
 
@@ -20,7 +20,9 @@ Write down one line for each, and check the idea with the owner if they have not
 
 Prefer standing still: it looks best and costs the phone least. A panorama is only right from the point it was rendered from, so never let the visitor move in one.
 
-Use **one name everywhere**, for example `train`. (The cube is the exception: `cube` in the art and in links, `spinning-cube` in the code.)
+The toy train is a third kind: the visitor travels on a fixed route through the whole room. It bakes the light of the full room onto a simplified copy (`art/ride.py`, route in `art/route.py`, stage in `train.ts`). Copy from it only for another ride; it takes the most work and the longest render.
+
+Use **one name everywhere**, as `train` does. (The cube is the exception: `cube` in the art and in links, `spinning-cube` in the code.)
 
 ## 2. Coordinates
 
@@ -72,10 +74,9 @@ The hub shows a small version of each place, with a sign.
 
 1. In `hub()` in `art/sets.py`, add a `SetX` group with a `sign(…)`. Use a sign colour the others don't have.
 2. In `src/stages/hub.ts`, add it to `toys`, with the same position converted to three.js.
-3. **The hub is laid out for two.** For a third toy, spread all of them out evenly around the visitor, and move the hint sign (now in the middle). Keep them in left-to-right order in `toys`, because a flick of the stick steps through that list. Three more things assume two toys:
-   - `best` in `hub.ts` compares only `angles[0]` and `angles[1]`; make it the largest of all.
-   - `GAZE_CONE` is about 23° to each side, so toys closer together than that need the largest-angle rule above to tell them apart.
-   - `hub.set` in `views.json` covers 52° to each side; widen it if a toy goes further out.
+3. **The hub is laid out for three**, about 43° apart, with the hint card low in front. For a fourth toy, spread all of them out evenly around the visitor again. Keep them in left-to-right order in `toys`, because a flick of the stick steps through that list. Two more things to check:
+   - The toy nearest to the middle of the view is picked, within `GAZE_CONE` (about 23° to each side).
+   - `hub.set` in `views.json` covers 68° to each side; widen it if a toy goes further out.
 4. Rebuild the hub: `bun run art hub-proxies hub-env hub-set hub-room`. The start screen pictures leave the toys out, so they don't need it.
 
 ## 5. Write the stage

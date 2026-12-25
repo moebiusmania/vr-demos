@@ -1,7 +1,7 @@
 import { InstancedMesh, type Object3D, type PerspectiveCamera, type Scene, type Vector3, type WebGLRenderer } from 'three'
 import type { Input } from '../input/controls'
 
-export type Place = 'ready' | 'hub' | 'spinning-cube' | 'labyrinth'
+export type Place = 'ready' | 'hub' | 'spinning-cube' | 'train' | 'labyrinth'
 
 export interface World {
   renderer: WebGLRenderer

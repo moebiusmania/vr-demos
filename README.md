@@ -1,6 +1,6 @@
 # VR Demos
 
-Small VR demos for an iPhone in a Google Cardboard viewer, shipped as a PWA. You are the size of a toy in a child's bedroom: at dusk you pick a demo from the rug, in the morning you meet a wind-up cube on the desk, and at night you walk a labyrinth of picture books.
+Small VR demos for an iPhone in a Google Cardboard viewer, shipped as a PWA. You are the size of a toy in a child's bedroom: at dusk you pick a demo from the rug or ride a toy train around the room, in the morning you meet a wind-up cube on the desk, and at night you walk a labyrinth of picture books.
 
 iOS Safari has no WebXR `immersive-vr`, so side-by-side stereo is rendered by this project instead of by A-Frame's VR mode. Head tracking comes from the phone's motion sensors.
 
@@ -11,6 +11,7 @@ iOS Safari has no WebXR `immersive-vr`, so side-by-side stereo is rendered by th
 | Demo | Description |
 | --- | --- |
 | Spinning cube | Stereo sanity check. A cube. It spins, and it watches you. |
+| Toy train | A three-minute rollercoaster over the bed, past the window and down from the ceiling. Press once, then look around. |
 | Labyrinth | Find the sleeping star. Stand still for three seconds and it walks for you; look down and it stops. |
 
 ## Usage
@@ -32,7 +33,7 @@ iPhone Safari cannot hide its toolbar for a web page. Add the page to your Home 
 
 ### Links
 
-- `?demo=cube` and `?demo=labyrinth` open a demo straight after the start screen.
+- `?demo=cube`, `?demo=train` and `?demo=labyrinth` open a demo straight after the start screen.
 - `?seed=N` picks the first maze; each maze after it uses the next number.
 - `?eyeSeparation=`, `?lensOffset=`, `?k1=` and `?k2=` tune the stereo for another viewer. The defaults, `0.064`, `0.05`, `0.3` and `0.1`, were confirmed on a real iPhone.
 
@@ -57,7 +58,7 @@ On a computer, drag with the mouse to look around.
 - `src/stages/`: one file per place: the ready sign, the hub and each demo.
 - `src/world/`: the director that moves between places, asset loading, characters, backdrops, effects.
 - `src/stereo/`: side-by-side rendering with lens correction.
-- `src/input/`, `src/maze/`, `src/platform/`: controls, maze logic and browser features, without A-Frame.
+- `src/input/`, `src/maze/`, `src/ride/`, `src/platform/`: controls, maze logic, the train's timetable and browser features, without A-Frame.
 - `art/`: every model and render, as Blender Python scripts. `docs/`: the functional description, the style guide, and how to add an experience.
 
 ### Adding a demo
@@ -73,7 +74,7 @@ bun run art                  # everything
 bun run art hub-set card     # only these
 ```
 
-The hub and the cube's desk are path-traced panoramas projected onto simple geometry, so they look like film frames, keep real depth in each eye, and cost the phone one texture lookup per pixel. The labyrinth and the characters are live models.
+The hub and the cube's desk are path-traced panoramas projected onto simple geometry, so they look like film frames, keep real depth in each eye, and cost the phone one texture lookup per pixel. The labyrinth and the characters are live models. The train ride goes through the whole room, so there the light is baked onto simplified models instead.
 
 ## Stack
 

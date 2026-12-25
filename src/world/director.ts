@@ -5,11 +5,12 @@ import { labyrinth } from '../stages/labyrinth'
 import { ready } from '../stages/ready'
 import { spinningCube } from '../stages/spinning-cube'
 import type { Place, Stage, World } from '../stages/stage'
+import { train } from '../stages/train'
 import { IRIS_OPEN, type LensStereoEffect } from '../stereo/lens-stereo-effect'
 import { preload } from './assets'
 import { Reticle } from './reticle'
 
-const PLACES: Record<Place, (world: World) => Promise<Stage>> = { ready, hub, 'spinning-cube': spinningCube, labyrinth }
+const PLACES: Record<Place, (world: World) => Promise<Stage>> = { ready, hub, 'spinning-cube': spinningCube, train, labyrinth }
 const OPEN_TIME = 0.75, CLOSE_TIME = 0.4 // s
 const RETRY = 2000 // ms between attempts when a download fails
 
@@ -69,7 +70,7 @@ export class Director {
       this.backdrop.set(NIGHT)
       if (place !== 'labyrinth') this.world.faceYaw(0)
     })
-    if (place === 'hub') void preload('spinning-cube').then(() => preload('labyrinth'))
+    if (place === 'hub') void preload('spinning-cube').then(() => preload('labyrinth')).then(() => preload('train'))
   }
 
   private async behindIris(change: () => Promise<void>): Promise<void> {
