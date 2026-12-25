@@ -73,7 +73,7 @@ The cast is **Cube** (a wind-up shape sorter), the **Star** that fell out of it,
 - Moving toys are always live, lit by the `.hdr` of the same place plus lights that match the render.
 - Both use the Khronos Neutral tone curve. Don't change it on one side only.
 
-For scale, one frame (both eyes together) now draws at most 250,000 triangles in the hub, 148,000 at the desk and at most 249,000 in the labyrinth. Stay in that range. The train ride draws about 140,000 in a usual frame and goes over the limit, to 280,000, only for a visitor who looks straight back at the cube.
+For scale, one frame (both eyes together) now draws at most 250,000 triangles in the hub, 148,000 at the desk and at most 249,000 in the labyrinth. Stay in that range. The train ride draws about 140,000 in a usual frame and goes over the limit, to 290,000, only for a visitor who looks straight back at the cube.
 
 ## Before you call it done
 

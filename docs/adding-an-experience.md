@@ -115,9 +115,13 @@ bun run build
 
 Then look at it. Compare with these, which show both eyes as they appear on the phone:
 
-| Hub | Spinning cube | Labyrinth |
-| --- | --- | --- |
-| ![Hub](reference/hub.webp) | ![Spinning cube](reference/spinning-cube.webp) | ![Labyrinth](reference/labyrinth.webp) |
+| Hub | Spinning cube |
+| --- | --- |
+| ![Hub](reference/hub.webp) | ![Spinning cube](reference/spinning-cube.webp) |
+
+| Toy train | Labyrinth |
+| --- | --- |
+| ![Toy train](reference/train.webp) | ![Labyrinth](reference/labyrinth.webp) |
 
 The start screen is in [`reference/start-screen.webp`](reference/start-screen.webp).
 
@@ -126,7 +130,7 @@ To take such pictures without a phone, use Playwright with a simulated one. Inst
 ```js
 import { chromium } from 'playwright-core'
 
-const demo = process.argv[2] ?? '' // cube, labyrinth, or nothing for the hub
+const demo = process.argv[2] ?? '' // cube, train, labyrinth, or nothing for the hub
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--enable-gpu', '--use-angle=vulkan', '--ignore-gpu-blocklist'] })
 const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, ignoreHTTPSErrors: true })
 await context.addInitScript(() => { window.DeviceOrientationEvent = class { static requestPermission() { return Promise.resolve('granted') } } })
