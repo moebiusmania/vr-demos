@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
+import { Vector3 } from 'three'
 import { RIDE_TIME } from '../src/ride/timetable'
 import { CHIME, FANFARE, JINGLE, Music, type Due, type Score } from '../src/sound/music'
+import { cubeSound, Every, hubSound, labyrinthSound, rideSound, type Air } from '../src/sound/places'
 import { BASS, MELODY, parse, TUNE_BEATS } from '../src/sound/tune'
 import { EFFECTS, note, RATE, room, wave } from '../src/sound/waves'
 
@@ -140,5 +142,114 @@ describe('waves', () => {
     const [left, right] = room()
     expect(left.every((v, i) => v === right[i])).toBe(false)
     expect(peak(left.subarray(left.length - 1000))).toBeLessThan(0.02 * peak(left))
+  })
+})
+
+/** Writes down what a place asks for, in place of playing it. */
+function listener() {
+  const heard: string[] = []
+  const hisses: { kind: string; level: number }[] = []
+  const air: Air = {
+    play: name => { heard.push(name) },
+    phrase: notes => { heard.push(notes === FANFARE ? 'fanfare' : notes === JINGLE ? 'jingle' : 'phrase') },
+    spot: () => ({ move() {}, play: name => { heard.push(name) }, note: () => { heard.push('twinkle') } }),
+    hiss: kind => {
+      const hiss = { kind: kind as string, level: 0 }
+      hisses.push(hiss)
+      return { set: level => { hiss.level = level } }
+    },
+    music: score => { heard.push(`music:${score}`) },
+  }
+  const count = (name: string) => heard.filter(h => h === name).length
+  return { air, heard, hisses, count }
+}
+
+describe('Every', () => {
+  test('counts metres, not frames', () => {
+    const count = (steps: number, step: number) => {
+      const every = new Every(0.75)
+      let n = 0
+      for (let i = 0; i < steps; i++) n += every.count(step)
+      return n
+    }
+    expect(count(1000, 0.0151)).toBe(20)
+    expect(count(500, 0.0302)).toBe(20)
+  })
+  test('a frame that took ages does not set off a burst', () => {
+    const every = new Every(0.5)
+    expect(every.count(40)).toBeLessThanOrEqual(2)
+    expect(every.count(0.01)).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('places', () => {
+  test('the hub ticks when another toy is picked, and only then', () => {
+    const { air, count } = listener()
+    const hub = hubSound(air), train = new Vector3()
+    for (const picked of [-1, -1, 0, 0, 0, 1, -1, -1, 1]) hub.update(picked, train, 0)
+    expect(count('tick')).toBe(3)
+  })
+  test('the hub rattles when nothing was picked, and its train clicks as it rolls', () => {
+    const { air, count } = listener()
+    const hub = hubSound(air)
+    hub.nothing()
+    expect(count('rattle')).toBe(1)
+    for (let i = 0; i < 600; i++) hub.update(-1, new Vector3(), 0)
+    expect(count('clack')).toBe(0)
+    for (let i = 0; i < 600; i++) hub.update(-1, new Vector3(), 0.05)
+    expect(count('clack')).toBeGreaterThan(5)
+  })
+  test('birds sing now and then on the desk, and the cube blinks audibly', () => {
+    const { air, count } = listener()
+    const desk = cubeSound(air)
+    desk.blink()
+    expect(count('blink')).toBe(1)
+    for (let i = 0; i < 60 * 60; i++) desk.update(1 / 60)
+    expect(count('bird')).toBeGreaterThan(15)
+    expect(count('bird')).toBeLessThan(150)
+  })
+  test('wind and rolling follow the speed, and stop with the train', () => {
+    const { air, hisses } = listener()
+    const ride = rideSound(air)
+    const at = (speed: number) => {
+      ride.update({ speed, climb: 0, step: speed / 60 })
+      return hisses.map(h => h.level)
+    }
+    expect(hisses.length).toBe(2)
+    expect(at(0)).toEqual([0, 0])
+    const slow = at(1), fast = at(13)
+    fast.forEach((level, i) => expect(level).toBeGreaterThan(slow[i]))
+    expect(at(0)).toEqual([0, 0])
+  })
+  test('the ratchet is heard on a climb, while the train moves', () => {
+    const { air, count } = listener()
+    const ride = rideSound(air)
+    const roll = (climb: number, step: number) => { for (let i = 0; i < 300; i++) ride.update({ speed: step * 60, climb, step }) }
+    roll(0, 0.02)
+    roll(-0.4, 0.02)
+    roll(0.4, 0)
+    expect(count('ratchet')).toBe(0)
+    roll(0.4, 0.02)
+    expect(count('ratchet')).toBeGreaterThan(5)
+  })
+  test('the ride sets off with a whistle and its own music, and comes back to a fanfare', () => {
+    const { air, heard } = listener()
+    const ride = rideSound(air)
+    ride.depart()
+    expect(heard).toEqual(['whistle', 'music:ride'])
+    ride.arrive()
+    expect(heard.slice(2)).toEqual(['fanfare', 'music:hub'])
+  })
+  test('footsteps in the labyrinth follow the distance walked', () => {
+    const { air, count } = listener()
+    const maze = labyrinthSound(air, new Vector3(19, 1.4, 19), new Vector3(26, 4, 26))
+    for (let i = 0; i < 300; i++) maze.update(1 / 60, 0)
+    expect(count('step')).toBe(0)
+    expect(count('cricket')).toBeGreaterThan(1)
+    expect(count('twinkle')).toBeGreaterThan(3)
+    for (let i = 0; i < 300; i++) maze.update(1 / 60, 7.51 / 300)
+    expect(count('step')).toBe(10)
+    maze.win()
+    expect(count('jingle')).toBe(1)
   })
 })
