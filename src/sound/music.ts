@@ -80,7 +80,7 @@ export const FANFARE = [
 ].sort((a, b) => a.at - b.at)
 
 /** The star is found. */
-export const JINGLE = phrase('box', 0.9, [[0, 74], [0.09, 78], [0.18, 81], [0.27, 86], [0.36, 90], [0.45, 93], [0.75, 86], [0.75, 98]])
+export const JINGLE = phrase('box', 0.5, [[0, 74], [0.09, 78], [0.18, 81], [0.27, 86], [0.36, 90], [0.45, 93], [0.75, 86], [0.75, 98]])
 
 /** Somebody pressed: here we go. */
 export const CHIME = phrase('box', 0.8, [[0, 81], [0.13, 86], [0.26, 90]])

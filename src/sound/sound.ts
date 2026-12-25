@@ -7,7 +7,7 @@ const FADE_IN = 0.75, FADE_OUT = 0.4 // s, as the circle opens and closes
 const AHEAD = 0.5 // s of notes handed over early, so that a slow frame cannot delay one
 const SWITCH = 0.15 // s to let go of one piece of music for the next
 const SETTLE = 0.1 // s between two changes of a hiss
-const MUSIC = 0.3, ECHO = 0.22 // levels
+const MUSIC = 0.14, PHRASE = 0.28, ECHO = 0.22 // levels
 const SPREAD = 1.2 // how fast sounds get quieter with distance
 
 interface Placed { panner: PannerNode; at: Vector3 }
@@ -144,7 +144,7 @@ export class Sound implements Air {
 
   phrase(notes: Due[]): void {
     if (!this.context || !this.place) return
-    for (const n of notes) this.sing({ ...n, level: 0.5 * n.level }, this.context.currentTime + n.at, this.place)
+    for (const n of notes) this.sing({ ...n, level: PHRASE * n.level }, this.context.currentTime + n.at, this.place)
   }
 
   music(score: Score | null, wait = 0): void {

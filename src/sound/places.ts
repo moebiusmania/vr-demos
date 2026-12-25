@@ -69,7 +69,7 @@ class Sometimes {
 const about = (value: number, by = 0.06) => value * (1 + by * (2 * Math.random() - 1))
 
 export function hubSound(air: Air) {
-  const little = air.spot(new Vector3(0, 0.5, -4.2), 2)
+  const little = air.spot(new Vector3(0, 0.5, -4.2), 3)
   const joint = new Every(1.9)
   let last = -1
   return {
@@ -79,12 +79,12 @@ export function hubSound(air: Air) {
       last = picked
       little.move(train)
       if (joint.count(step)) {
-        little.play('clack', { level: 0.3, pitch: about(2.1) })
-        little.play('clack', { level: 0.22, pitch: about(2.3), delay: 0.11 })
+        little.play('clack', { level: 0.9, pitch: about(2.1) })
+        little.play('clack', { level: 0.65, pitch: about(2.3), delay: 0.11 })
       }
     },
     nothing(): void {
-      air.play('rattle', { level: 0.5 })
+      air.play('rattle', { level: 0.35 })
     },
   }
 }
@@ -105,7 +105,7 @@ export function cubeSound(air: Air) {
       }
     },
     blink(): void {
-      air.play('blink', { level: 0.13, pitch: about(1) })
+      air.play('blink', { level: 0.2, pitch: about(1) })
     },
   }
 }
@@ -118,7 +118,7 @@ export function rideSound(air: Air) {
   const joint = new Every(2.4), tooth = new Every(0.42)
   return {
     depart(): void {
-      air.play('whistle', { level: 0.5 })
+      air.play('whistle', { level: 0.26 })
       air.music('ride')
     },
     /** speed: m/s. climb: how steeply the track points up, -1 to 1. step: m since the last frame. */
@@ -154,7 +154,7 @@ export function labyrinthSound(air: Air, star: Vector3, window: Vector3) {
         left = !left
         air.play('step', { level: 0.34, pitch: about(left ? 0.94 : 1.06, 0.04) })
       }
-      if (twinkle.due(dt)) goal.note({ instrument: 'box', midi: SPARKLES[Math.floor(Math.random() * SPARKLES.length)], level: 0.3 + 0.2 * Math.random() })
+      if (twinkle.due(dt)) goal.note({ instrument: 'box', midi: SPARKLES[Math.floor(Math.random() * SPARKLES.length)], level: 0.17 + 0.13 * Math.random() })
       if (chirp.due(dt)) outside.play('cricket', { level: 0.09 + 0.05 * Math.random(), pitch: about(1, 0.03) })
     },
     win(): void {
