@@ -549,8 +549,12 @@ def build(folder, pictures, sizes, samples):
         for ob in made:
             for a in [a.name for a in ob.data.attributes if a.name in {"part", "near", "sharp"}]:
                 ob.data.attributes.remove(ob.data.attributes[a])
-        out += [*ride.cells(made[0], made[0].name, 9.0 if name == "Fort" else 26.0), *made[1:]]
+        pieces = [*ride.cells(made[0], made[0].name, 9.0 if name == "Fort" else 26.0), *made[1:]]
+        for ob in pieces:  # out of the way: they no longer stand in the fort's place, and would shade the room
+            bpy.context.scene.collection.objects.unlink(ob)
+        out += pieces
     for ob in out:
+        kit.link(ob)
         ob.data.calc_loop_triangles()
     print("triangles", {o.name: len(o.data.loop_triangles) for o in out})
     return out
