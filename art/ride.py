@@ -208,10 +208,10 @@ def toys(s):
 # ---------------------------------------------------------------- fewer corners
 
 @contextlib.contextmanager
-def simple_shapes():
-    """While this is on, room.py and sets.py build with far fewer corners, everything in place."""
+def simple_shapes(*more):
+    """While this is on, room.py, sets.py and `more` build with far fewer corners, everything in place."""
     names = ("rbox", "rcyl", "lathe", "ball", "torus", "tube", "slab", "lettering")
-    saved = {(m, n): getattr(m, n) for m in (room, sets) for n in names}
+    saved = {(m, n): getattr(m, n) for m in (room, sets, *more) for n in names if hasattr(m, n)}
     clamp = lambda v, a, b: int(max(a, min(b, v)))
 
     def make(unit):
@@ -243,9 +243,10 @@ def simple_shapes():
             return kit.lettering(name, body, size, mat, depth, 0, spacing, align, line, inset - bevel, detail=2)
         return low_rbox, low_rcyl, low_lathe, low_ball, low_torus, low_tube, low_slab, low_lettering
 
-    for m, unit in ((room, SCALE), (sets, 1)):
+    for m, unit in ((room, SCALE), (sets, 1), *((m, 1) for m in more)):
         for n, f in zip(names, make(unit)):
-            setattr(m, n, f)
+            if (m, n) in saved:
+                setattr(m, n, f)
     try:
         yield
     finally:
@@ -296,15 +297,20 @@ def shell():
     return kit.link(ob)
 
 
-def simple_room():
-    """The bedroom in simple shapes, as one list of (name, mesh in VR metres). Leaves the scene empty."""
+def furnish():
+    """The bedroom as the train finds it, but for the track."""
+    _, coll = room.build(**OPEN)
+    room.light_room("dusk", coll)
+    s = sets.Set(room.stage("Ride", 0, 0, 0))
+    toys(s)
+    station(s, route.samples()[0])
+
+
+def simple_room(furnish):
+    """What furnish() builds, in simple shapes, as one list of (name, mesh in VR metres). Leaves the scene empty."""
     kit.reset()
     with simple_shapes():
-        _, coll = room.build(**OPEN)
-        room.light_room("dusk", coll)
-        s = sets.Set(room.stage("Ride", 0, 0, 0))
-        toys(s)
-        station(s, route.samples()[0])
+        furnish()
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     made = []
@@ -340,8 +346,19 @@ def simple_room():
 
 # ---------------------------------------------------------------- what the train can see
 
-def prune(parts, frames):
-    """Join the parts, drop every face the ride never shows, and note how near each one gets."""
+def eyes(frames):
+    """Where the visitor's eyes pass."""
+    out = []
+    for i in range(0, len(frames), 3):
+        _, _, up = route.axes(frames, i)
+        out.append([p + u * EYE for p, u in zip(frames[i]["at"], up)])
+    return np.array(out)
+
+
+def prune(parts, eyes, edges=lambda i: True):
+    """Join the parts, drop every face that none of these eyes sees, and note how near each one gets.
+    edges: for which parts, by number, to keep what touches a visible face as well: it may peep out
+    between two samples."""
     bm = bmesh.new()
     part = bm.faces.layers.int.new("part")
     near = bm.faces.layers.float.new("near")
@@ -354,11 +371,6 @@ def prune(parts, frames):
     bm.normal_update()
     bm.faces.ensure_lookup_table()
     tree = BVHTree.FromBMesh(bm)
-    eyes = []
-    for i in range(0, len(frames), 3):
-        _, _, up = route.axes(frames, i)
-        eyes.append([p + u * EYE for p, u in zip(frames[i]["at"], up)])
-    eyes = np.array(eyes)
     gone, faces = [], bm.faces[:]
     mids = np.array([f.calc_center_median() for f in faces])
     norms = np.array([f.normal for f in faces])
@@ -388,11 +400,11 @@ def prune(parts, frames):
             else:
                 f[near] = found
     total, hidden = len(faces), set(gone)
-    edge = [f for f in gone if any(n not in hidden for v in f.verts for n in v.link_faces)]
+    edge = [f for f in gone if edges(f[part]) and any(n not in hidden for v in f.verts for n in v.link_faces)]
     for f in edge:  # peeps out between two samples, or to one eye only
         f[near] = min(n[near] for v in f.verts for n in v.link_faces if n not in hidden)
     bmesh.ops.delete(bm, geom=list(hidden.difference(edge)), context="FACES")
-    print("room faces", total, "seen from the train", len(bm.faces))
+    print("room faces", total, "seen", len(bm.faces))
     me = bpy.data.meshes.new("Room")
     bm.to_mesh(me)
     bm.free()
@@ -442,12 +454,12 @@ def unwrap(ob, size):
     edit(lambda: bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, correct_aspect=False, scale_to_bounds=False))
     bm = bmesh.new()
     bm.from_mesh(ob.data)
-    uv, near = bm.loops.layers.uv.active, bm.faces.layers.float["near"]
+    uv, near, sharp = bm.loops.layers.uv.active, bm.faces.layers.float["near"], bm.faces.layers.float.get("sharp")
     for island in islands(bm, uv):
         area3 = sum(f.calc_area() for f in island)
         area2 = sum(abs(sum(a[uv].uv.cross(b[uv].uv) for a, b in zip(f.loops, [*f.loops[1:], f.loops[0]]))) / 2 for f in island)
         closest = min(f[near] for f in island) if island[0].calc_center_median().y < 45 else 200  # past the window
-        k = (2.5 / max(closest, 2.5)) ** 0.75 * math.sqrt(area3 / max(area2, 1e-12))
+        k = (2.5 / max(closest, 2.5)) ** 0.75 * math.sqrt(area3 / max(area2, 1e-12)) * (island[0][sharp] if sharp else 1)
         for f in island:
             for l in f.loops:
                 l[uv].uv *= k
@@ -893,7 +905,7 @@ def build(folder, picture, size, samples):
     """Everything the app needs for the ride. Returns the objects for train.glb."""
     frames, length = route.samples()
     # Nothing outlives the reset in real_room(), so the simple room waits in a file of its own.
-    low = prune(simple_room(), frames)
+    low = prune(simple_room(furnish), eyes(frames))
     unwrap(low, size)
     store = os.path.join(folder, "simple-room.blend")
     bpy.data.libraries.write(store, {low})

@@ -564,7 +564,7 @@ def pictures(put):
 # ---------------------------------------------------------------- time of day
 
 def light_room(time, coll):
-    """Set every light for 'morning', 'dusk' or 'night'."""
+    """Set every light for 'early', 'morning', 'dusk' or 'night'."""
     lights = kit.collection("Lights")
     s2 = SCALE ** 2  # watts for a 16x larger room
     v = lambda x, y, z: (x * SCALE, y * SCALE, z * SCALE)
@@ -578,6 +578,8 @@ def light_room(time, coll):
             kit.Nodes(m).bsdf.inputs["Emission Strength"].default_value = strength
 
     cfg = {
+        # As the morning, but the sun is so low that it reaches the bedroom door.
+        "early": dict(sun=((0.05, 1, 0.36), 11.5, "#ffdcb0"), sky=("#a9d4ff", 74, 1.1), lamp=0, fairy=0.4, tent=1.0, fill=("#ffeada", 34), bounce=("#bcdcff", 30), world=("#b8d6ff", 0.13)),
         "morning": dict(sun=((-0.62, 1, 0.82), 10.5, "#fff0d0"), sky=("#a9d8ff", 70, 1.1), lamp=0, fairy=0.4, tent=1.0, fill=("#ffe2c0", 30), bounce=("#bfe2ff", 22), world=("#bcdcff", 0.10)),
         "dusk": dict(sun=((0.42, 1, 0.40), 13.0, "#ffa65c"), sky=("#ffb48c", 30, 1.0), lamp=9, fairy=5, tent=9, fill=("#a7a4ff", 66), bounce=("#8a9cff", 34), world=("#7f7be0", 0.14)),
         "night": dict(sun=((-0.3, 1, 0.72), 5.5, "#9dbcff"), sky=("#6a92ff", 30, 1.0), lamp=0, fairy=13, tent=34, fill=("#5f78f0", 30), bounce=("#5a66ff", 20), world=("#2c4690", 0.16)),
@@ -597,8 +599,8 @@ def light_room(time, coll):
     studio.sky(*cfg["world"])
 
     emission("lampshade", 3.2 if cfg["lamp"] else 0.0)
-    emission("bulb", 14 if time != "morning" else 4)
-    emission("glowstar", {"morning": 0, "dusk": 0.05, "night": 1.1}[time])
+    emission("bulb", 14 if time in ("dusk", "night") else 4)
+    emission("glowstar", {"early": 0, "morning": 0, "dusk": 0.05, "night": 1.1}[time])
     for m in bpy.data.materials:
         if m.name.startswith("fairy_"):
             kit.Nodes(m).bsdf.inputs["Emission Strength"].default_value = cfg["fairy"]
@@ -608,6 +610,7 @@ def light_room(time, coll):
 def outside(time, coll, v):
     """The view through the window: a painted sky, hills, and the sun or moon."""
     looks = {
+        "early": ((0.08, "#ffe2b4"), (0.2, "#bfe0ff"), (0.6, "#6fb6f5"), 1.35, "#86c46a", "#5da65c"),
         "morning": ((0.08, "#d8f3ff"), (0.22, "#93d3ff"), (0.6, "#4fa4f2"), 1.35, "#74c46a", "#4fa65a"),
         "dusk": ((0.09, "#ffdc8f"), (0.15, "#ff9c74"), (0.3, "#8f68c8"), 1.5, "#8b4a7a", "#5e3570"),
         "night": ((0.08, "#4a6fc0"), (0.2, "#22408c"), (0.5, "#13215a"), 1.0, "#16284f", "#0e1b3c"),
@@ -637,7 +640,7 @@ def outside(time, coll, v):
         for i in range(70):
             out(ball("SkyStar", r.uniform(0.008, 0.022), stars, 8, 6), (r.uniform(-7, 8), 7.8, r.uniform(1.7, 9)))
     else:
-        cloud = material("cloud_" + time, "#000000", 1.0, emit="#ffffff" if time == "morning" else "#ffc2a0", strength=looks[3] * 1.05)
+        cloud = material("cloud_" + time, "#000000", 1.0, emit={"morning": "#ffffff", "early": "#fff0dc"}.get(time, "#ffc2a0"), strength=looks[3] * 1.05)
         r = kit.rnd(3)
         for cx, cz in ((-1.6, 3.2), (0.9, 3.7), (2.4, 2.75)):
             for i in range(5):

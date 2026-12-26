@@ -60,6 +60,11 @@ def scene_for(place_name):
     if place_name == "labyrinth":
         room.light_room("night", coll)
         return None, (0.75 * room.SCALE, -0.35 * room.SCALE, EYE), 0.0
+    if place_name == "robots":  # only its light is rendered from one point
+        s = fort.set_up()
+        room.light_room("early", coll)
+        eye = s.root.matrix_world @ Vector((fort.LEVEL["middle"]["x"], -fort.LEVEL["middle"]["z"], EYE))
+        return s, tuple(eye), s.root.rotation_euler.z
     s = sets.hub() if place_name == "hub" else sets.cube_stage()
     room.light_room("dusk" if place_name == "hub" else "morning", coll)
     o = s.root
@@ -304,6 +309,13 @@ def ride_world():
     export(os.path.join(folder, "train.glb"), [*(o for o in obs if not o.name.startswith("Room")), path], export_extras=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, **uv)
 
 
+def fort_level():
+    """The cardboard fort and the bedroom around it, with their light baked in."""
+    size = 2048 if DRAFT else 4096
+    obs = fort.build(RENDER, (out("robots-level.png"), out("robots-around.png")), (size, size), 16 if DRAFT else 64)
+    export(os.path.join(RENDER if DRAFT else WORLD, "robots-level.glb"), obs, export_texcoords=True, export_normals=False)
+
+
 def ride_track():
     kit.reset()
     ride.track_picture((1536, 640))
@@ -408,9 +420,9 @@ def icon():
 
 
 TASKS = {
-    "models": models, "robots-toys": fort_toys, "kit": kit_models, "mat": mat_texture, "train": ride_world, "train-track": ride_track, "title": title, "card": card, "icon": icon,
+    "models": models, "robots-toys": fort_toys, "robots-level": fort_level, "kit": kit_models, "mat": mat_texture, "train": ride_world, "train-track": ride_track, "title": title, "card": card, "icon": icon,
     "hero-portrait": lambda: hero(True), "hero-landscape": lambda: hero(False),
     "hub-proxies": lambda: proxies("hub"), "cube-proxies": lambda: proxies("cube"),
-    **{f"{p}-{w}": (lambda p=p, w=w: render_place(p, w)) for p, ws in (("hub", ("room", "set", "env")), ("cube", ("room", "set", "env")), ("labyrinth", ("room", "env")), ("train", ("env",))) for w in ws},
+    **{f"{p}-{w}": (lambda p=p, w=w: render_place(p, w)) for p, ws in (("hub", ("room", "set", "env")), ("cube", ("room", "set", "env")), ("labyrinth", ("room", "env")), ("train", ("env",)), ("robots", ("env",))) for w in ws},
 }
 TASKS[TASK]()
