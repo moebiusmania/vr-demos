@@ -161,6 +161,13 @@ describe('waves', () => {
     expect(left.every((v, i) => v === right[i])).toBe(false)
     expect(peak(left.subarray(left.length - 1000))).toBeLessThan(0.02 * peak(left))
   })
+  test('the room echoes for as long at any sample rate', () => {
+    for (const rate of [24000, 48000, 96000]) {
+      const [ear] = room('near', rate)
+      expect(ear.length / rate).toBeCloseTo(room('near')[0].length / RATE, 3)
+      expect(peak(ear.subarray(ear.length - 1000))).toBeLessThan(0.02 * peak(ear))
+    }
+  })
   test('the night echoes for much longer', () => {
     const lasting = (ear: Float32Array) => {
       const heard = 0.1 * peak(ear)
@@ -360,11 +367,15 @@ afterEach(() => { Object.assign(g, saved) })
 /** Enough of a browser's audio to build on. resume() can be told to fail. */
 class FakeContext {
   static last: FakeContext
+  static rate = 48000 // what an iPhone runs at
+  sampleRate = FakeContext.rate
   state = 'suspended'
   currentTime = 0
   refuse = false
   resumed = 0
   started: unknown[] = []
+  createBuffer = (_ears: number, length: number, sampleRate: number) => ({ length, sampleRate, getChannelData: () => ({ set() {} }) })
+  createConvolver: () => object
   constructor() {
     FakeContext.last = this
     const node = (): unknown => new Proxy({} as Record<string, unknown>, {
@@ -374,6 +385,13 @@ class FakeContext {
         : key === 'value' ? 0
         : /^(disconnect|stop|set|cancel|linear|copy)/.test(key) ? () => {} : node(),
       set: (own, key: string, value) => { own[key] = value; return true },
+    })
+    // Every other node plays a buffer of any rate, but browsers throw at this one.
+    this.createConvolver = () => new Proxy(node() as object, {
+      set: (own, key, value) => {
+        if (key === 'buffer' && value.sampleRate !== this.sampleRate) throw new Error('NotSupportedError')
+        return Reflect.set(own, key, value)
+      },
     })
     return new Proxy(this, { get: (own, key) => key in own ? own[key as keyof this] : node })
   }
@@ -422,6 +440,15 @@ describe('Sound', () => {
     useEverything(Sound.open())
     expect(FakeContext.last.state).toBe('running')
     expect(FakeContext.last.started.length).toBeGreaterThan(5)
+  })
+  test('plays at whatever rate the phone runs its sound', () => {
+    g.document = page()
+    g.AudioContext = FakeContext
+    try {
+      for (FakeContext.rate of [24000, 44100, 48000, 96000]) useEverything(Sound.open())
+    } finally {
+      FakeContext.rate = 48000
+    }
   })
   test('sleeps while the page is hidden', () => {
     const doc = page()

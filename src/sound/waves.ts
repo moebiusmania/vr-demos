@@ -265,17 +265,20 @@ export function note(instrument: Instrument, midi: number): { data: Float32Array
   return { data: keep(`${instrument}${base}`, () => trim(voiced(instrument, base))), rate: 2 ** ((midi - base) / 12) }
 }
 
-/** How the bedroom answers a clap, for the left and the right ear. deep: at night, from the floor, it seems endless. */
-export function room(size: 'near' | 'deep'): [Float32Array, Float32Array] {
+/**
+ * How the bedroom answers a clap, for the left and the right ear. deep: at night, from the floor, it seems endless.
+ * rate: samples per second. Browsers play a wave of any rate, but accept an echo only at their own.
+ */
+export function room(size: 'near' | 'deep', rate = RATE): [Float32Array, Float32Array] {
   const [wait, seconds, soak] = size === 'near' ? [0.007, 0.95, 0.35] : [0.03, 3.2, 1.1]
   const ear = (seed: number) => {
     const random = mulberry32(seed)
-    const out = new Float32Array(Math.round(1.15 * seconds * RATE))
+    const out = new Float32Array(Math.round(1.15 * seconds * rate))
     let soft = 0
-    for (let i = Math.round(wait * RATE); i < out.length; i++) {
-      const t = i / RATE
+    for (let i = Math.round(wait * rate); i < out.length; i++) {
+      const t = i / rate
       const dull = 0.55 * Math.exp(-t / soak) + 0.06 // cloth and carpet swallow the high tones first
-      soft += dull * ((random() * 2 - 1) * Math.exp(-6.9 * t / seconds) - soft)
+      soft += (1 - (1 - dull) ** (RATE / rate)) * ((random() * 2 - 1) * Math.exp(-6.9 * t / seconds) - soft)
       out[i] = soft
     }
     return out

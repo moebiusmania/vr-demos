@@ -57,8 +57,8 @@ export class Sound implements Air {
     const context = this.context!
     return this.echoes[size] ??= (() => {
       const amount = context.createGain(), echo = context.createConvolver()
-      const answer = room(size)
-      const buffer = context.createBuffer(2, answer[0].length, RATE)
+      const answer = room(size, context.sampleRate) // usually 48000 on a phone; an echo at another rate throws
+      const buffer = context.createBuffer(2, answer[0].length, context.sampleRate)
       answer.forEach((ear, i) => buffer.getChannelData(i).set(ear))
       echo.buffer = buffer
       amount.gain.value = ECHO[size]
