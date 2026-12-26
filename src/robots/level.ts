@@ -32,7 +32,7 @@ export const WALL_TOP = 2.5
 export const THICKNESS = 0.2
 
 /** m the open shutter hangs higher than the shut one. */
-export const RAISED = LEVEL.door.height - 0.12
+export const RAISED = LEVEL.door.height
 
 /** The shutter, which hangs in front of the wall. raised: m it has slid up. */
 export const shutter = (raised: number): Box => ({

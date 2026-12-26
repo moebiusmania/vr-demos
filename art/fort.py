@@ -506,6 +506,22 @@ def part(ob, name, wanted):
     return kit.link(bpy.data.objects.new(name, me))
 
 
+def underside(door):
+    """Close the shutter from below, in the colour of its edge. While it is shut nobody can see that
+    face, so it was dropped; once it hangs overhead everybody can."""
+    bm = bmesh.new()
+    bm.from_mesh(door.data)
+    uv = bm.loops.layers.uv.active
+    edge = max((f for f in bm.faces if abs(f.normal.y) > 0.9), key=lambda f: f.calc_area())
+    spot = sum((l[uv].uv for l in edge.loops), Vector((0, 0))) / len(edge.loops)
+    lo, hi = (Vector(c(v.co[k] for v in bm.verts) for k in range(3)) for c in (min, max))
+    face = bm.faces.new([bm.verts.new((x, y, lo.z)) for x, y in ((lo.x, lo.y), (lo.x, hi.y), (hi.x, hi.y), (hi.x, lo.y))])
+    for l in face.loops:
+        l[uv].uv = spot
+    bm.to_mesh(door.data)
+    bm.free()
+
+
 def build(folder, pictures, sizes, samples):
     """The fort, and the bedroom as far as it can be seen from there, each with its colour and light
     baked into one picture. Returns the objects for robots-level.glb."""
@@ -546,6 +562,8 @@ def build(folder, pictures, sizes, samples):
         low.data.transform(at.inverted())
         made = [part(low, "Level", lambda i: i == n), part(low, "Door", lambda i: i > n)] if name == "Fort" else [part(low, "Room", lambda i: True)]
         bpy.data.objects.remove(low)
+        if name == "Fort":
+            underside(made[1])
         for ob in made:
             for a in [a.name for a in ob.data.attributes if a.name in {"part", "near", "sharp"}]:
                 ob.data.attributes.remove(ob.data.attributes[a])

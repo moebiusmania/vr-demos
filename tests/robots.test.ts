@@ -6,7 +6,7 @@ import { aim, RANGE, touches, type Target } from '../src/robots/aim'
 import { Body, JUMP_HEIGHT, JUMP_TIME, RADIUS } from '../src/robots/body'
 import { castRobots, COLOURS, KINDS, Round } from '../src/robots/round'
 import { CLEAR, Wanderer, ZONES } from '../src/robots/wander'
-import { blockAt, dartBoxes, groundAt, LEVEL, RAISED, solidWalls, type Box } from '../src/robots/level'
+import { blockAt, dartBoxes, groundAt, LEVEL, RAISED, shutter, solidWalls, type Box } from '../src/robots/level'
 import { wish, type Here } from '../src/robots/wish'
 
 const contains = (b: Box, x: number, y: number, z: number) => x > b.x1 && x < b.x2 && y > b.y1 && y < b.y2 && z > b.z1 && z < b.z2
@@ -84,6 +84,9 @@ describe('the door', () => {
     expect(at(0.6, 1)).toBeGreaterThan(near(0.6) + 1) // under it
     expect(at(1.3, 1)).toBeCloseTo(near(1.3))
     expect(at(2.3, RAISED)).toBeCloseTo(near(2.3)) // still hanging over the doorway
+  })
+  test('leaves the whole doorway free when it is open', () => {
+    expect(shutter(RAISED).y1).toBeGreaterThanOrEqual(LEVEL.door.height)
   })
   test('keeps your face off it', () => {
     const body = new Body(-9, -18.5)
