@@ -1,13 +1,13 @@
 # Adding an experience
 
-How to add a place next to the spinning cube, the toy train and the labyrinth, so that it looks and behaves like part of the same app. Read [`style-guide.md`](style-guide.md) first; [`functional-description.md`](functional-description.md) says how the app behaves today.
+How to add a place next to the spinning cube, the toy train, the labyrinth and robot tag, so that it looks and behaves like part of the same app. Read [`style-guide.md`](style-guide.md) first; [`functional-description.md`](functional-description.md) says how the app behaves today.
 
 ## 1. Decide before building
 
 Write down one line for each, and check the idea with the owner if they have not chosen it:
 
 - **What is it, as a toy?** The labyrinth is not "a maze", it is picture books standing on a foam mat.
-- **Where in the bedroom, and at what time?** Pick a spot no other place uses. Use `morning`, `dusk` or `night`; prefer the one that suits the mood over a new one.
+- **Where in the bedroom, and at what time?** Pick a spot no other place uses. Use `early`, `morning`, `dusk` or `night`; prefer the one that suits the mood over a new one.
 - **What does the visitor do?** One simple thing, explained by looking at it. It must work with gaze and one button, because that is all a Cardboard viewer has.
 - **Does the visitor stand still or walk?** This decides how it is built.
 
@@ -21,6 +21,8 @@ Write down one line for each, and check the idea with the owner if they have not
 Prefer standing still: it looks best and costs the phone least. A panorama is only right from the point it was rendered from, so never let the visitor move in one.
 
 The toy train is a third kind: the visitor travels on a fixed route through the whole room. It bakes the light of the full room onto a simplified copy (`art/ride.py`, route in `art/route.py`, stage in `train.ts`). Copy from it only for another ride; it takes the most work and the longest render.
+
+Robot tag combines the two: the visitor walks, but the place never changes, so its light is baked like the train's (`art/fort.py`, stage in `robots.ts`). Copy from it for a place with a fixed layout to walk through. The layout is one JSON file (`src/robots/level.json`) that both Blender and the app read, so walls stop you exactly where you see them.
 
 Use **one name everywhere**, as `train` does. (The cube is the exception: `cube` in the art and in links, `spinning-cube` in the code.)
 
@@ -74,9 +76,10 @@ The hub shows a small version of each place, with a sign.
 
 1. In `hub()` in `art/sets.py`, add a `SetX` group with a `sign(…)`. Use a sign colour the others don't have.
 2. In `src/stages/hub.ts`, add it to `toys`, with the same position converted to three.js.
-3. **The hub is laid out for three**, about 43° apart, with the hint card low in front. For a fourth toy, spread all of them out evenly around the visitor again. Keep them in left-to-right order in `toys`, because a flick of the stick steps through that list. Two more things to check:
-   - The toy nearest to the middle of the view is picked, within `GAZE_CONE` (about 23° to each side).
-   - `hub.set` in `views.json` covers 68° to each side; widen it if a toy goes further out.
+3. **The hub is laid out for four**, about 40° apart, with the hint card low in the gap in the middle. `around(angle)` gives a toy its place, in `sets.py` as in `hub.ts`. A fifth one at this distance would have to stand behind the visitor: make room by moving all of them further away first. Keep them in left-to-right order in `toys`, because a flick of the stick steps through that list. Two more things to check:
+   - The toy nearest to the middle of the view is picked, within `GAZE_CONE` (about 19° to each side).
+   - `hub.set` in `views.json` covers 88° to each side; widen it if a toy goes further out.
+   - All toys together must stay within the triangles of one frame. `proxies()` in `art/build.py` sets how many each toy's stand-in shape may have.
 4. Rebuild the hub: `bun run art hub-proxies hub-env hub-set hub-room`. The start screen pictures leave the toys out, so they don't need it.
 
 ## 5. Write the stage
@@ -89,6 +92,8 @@ The hub shows a small version of each place, with a sign.
 - Add `motes`, tinted like the light.
 - Use `input` only. Never listen to keys, touches or gamepads directly.
 - Multiply all motion by `dt`, and use `ease()` for anything that settles.
+- If the visitor can see further than 120 m, raise `camera.far`, and put it back in `dispose()`.
+- If the trigger, A and a tap mean different things, use `input.trigger`, `input.action` and `input.tap`, and decide what a press means in one tested function, like `src/robots/wish.ts`. Everywhere else `input.select` is enough.
 - Give it sound: a function in `src/sound/places.ts` that the stage calls from `update()`, tested with a recording `Air` as the others are. Everything played through `world.sound` ends by itself when the visitor leaves.
 - Set `reticle` with the real distance of the target, or the visitor sees two dots. Use `null` when there is nothing to aim at.
 - To turn the visitor call `world.faceYaw()`; never rotate the head.
@@ -132,7 +137,7 @@ To take such pictures without a phone, use Playwright with a simulated one. Inst
 ```js
 import { chromium } from 'playwright-core'
 
-const demo = process.argv[2] ?? '' // cube, train, labyrinth, or nothing for the hub
+const demo = process.argv[2] ?? '' // cube, train, labyrinth, robots, or nothing for the hub
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--enable-gpu', '--use-angle=vulkan', '--ignore-gpu-blocklist'] })
 const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, ignoreHTTPSErrors: true })
 await context.addInitScript(() => { window.DeviceOrientationEvent = class { static requestPermission() { return Promise.resolve('granted') } } })
@@ -177,7 +182,7 @@ Go through the list:
 - [ ] Home works by B, by looking down and pressing A, and by looking down and touching, with quick and slow presses.
 - [ ] Going back and forth between the places several times leaves `renderer.info.memory` steady.
 - [ ] Triangles per frame stay within the range in the style guide.
-- [ ] The cube and the labyrinth still look and work as before.
+- [ ] The other places still look and work as before.
 - [ ] It sounds right next to the other places, and falls silent when you leave.
 - [ ] It has been tried on an iPhone in a viewer, or the owner has been told that it has not.
 

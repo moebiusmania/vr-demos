@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A PWA hosting small VR demos for an iPhone in a Google Cardboard viewer. iOS Safari has no WebXR `immersive-vr`, so side-by-side stereo is rendered by us, not by A-Frame's VR mode. You are toy-sized in a child's bedroom, seen at three times of day. `docs/functional-description.md` describes the behaviour.
+A PWA hosting small VR demos for an iPhone in a Google Cardboard viewer. iOS Safari has no WebXR `immersive-vr`, so side-by-side stereo is rendered by us, not by A-Frame's VR mode. You are toy-sized in a child's bedroom, seen at four times of day. `docs/functional-description.md` describes the behaviour.
 
 **Before adding or changing anything visible** (a demo, model, sign, character, colour, page styling), read `docs/style-guide.md` and follow it. New demos are new spots in the same bedroom, built by the scripts in `art/`; to add one, follow `docs/adding-an-experience.md` step by step. Compare screenshots with the existing places before calling it done, and update `docs/functional-description.md` when behaviour changes.
 
@@ -34,12 +34,12 @@ Use the `caveman` MCP tools and `rtk` whenever they are available, to reduce tok
 
 **Stereo (`src/stereo/`).** `cardboard-stereo.ts` patches `renderer.render` to go through `LensStereoEffect`; `guard.ts` decides when to bypass it. The defaults in `tuning.ts` were confirmed on a device (tag `baseline-stereo-v1`): don't change them without testing on one. Eye targets are flagged `isXRRenderTarget` so three.js tone-maps into them.
 
-**Baked and live.** The hub and the cube's desk are path-traced panoramas projected onto proxy meshes from the eye point (`world/backdrop.ts`): no lights, no tone mapping. This only looks right from `EYE`, so the visitor doesn't walk there. The labyrinth, the characters and the Home token are live models with vertex-colour shading, lit by an `.hdr` of the same room. The train ride is a third kind (`art/ride.py`): the visitor moves through the whole room, so its light is baked onto simplified models, as a texture for the room and vertex colours for the track; whatever the route never shows is cut away. After changing the route in `art/route.py`, rebuild `train`, which also writes the path the app follows into `train.glb`. Both use the Khronos Neutral tone curve, so they match.
+**Baked and live.** The hub and the cube's desk are path-traced panoramas projected onto proxy meshes from the eye point (`world/backdrop.ts`): no lights, no tone mapping. This only looks right from `EYE`, so the visitor doesn't walk there. The labyrinth, the characters and the Home token are live models with vertex-colour shading, lit by an `.hdr` of the same room. The train ride is a third kind (`art/ride.py`): the visitor moves through the whole room, so its light is baked onto simplified models, as a texture for the room and vertex colours for the track; whatever the route never shows is cut away. After changing the route in `art/route.py`, rebuild `train`, which also writes the path the app follows into `train.glb`. Robot tag's fort (`art/fort.py`) is baked the same way, from `src/robots/level.json`, which the app also walks through: change the layout there, then rebuild `robots-level`. Its robots, blaster, darts and button are live. All of it uses the Khronos Neutral tone curve, so it matches.
 
 **Art (`art/`).** `art/build.sh [task…]` renders everything into `public/`. Crop angles are shared with the app through `src/world/views.json`. World data is in place-local metres; Blender (x, y, z) is three.js (x, z, -y).
 
 **Sound (`src/sound/`).** No audio files: `waves.ts` computes every sound, `music.ts` arranges one tune per place, `places.ts` decides what a place sounds like, and only `sound.ts` touches Web Audio. The director opens and closes a place's sound with the iris; stages just call `world.sound`. The context must be created inside the Start tap, after motion was asked for. Never set `navigator.audioSession`: the silent switch is the mute control.
 
-**Pure logic** lives in `src/maze/`, `src/ride/`, `src/input/` and `src/platform/`, and `tests/` covers it. Platform wrappers feature-detect and swallow failures, because Safari lacks several of these APIs.
+**Pure logic** lives in `src/maze/`, `src/ride/`, `src/robots/`, `src/input/` and `src/platform/`, and `tests/` covers it. Platform wrappers feature-detect and swallow failures, because Safari lacks several of these APIs.
 
 **Three.js version.** `three` is aliased to `super-three@0.184.0`, the build A-Frame 1.8 expects. Import `three` and `three/examples/jsm/...` normally, but don't upgrade it independently of A-Frame.

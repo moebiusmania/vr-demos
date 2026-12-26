@@ -11,6 +11,7 @@ You are the size of a toy in one child's bedroom. Every place is **the same room
 | Hub | On the rug | `dusk` | Orange sun, violet fill, lamp on |
 | Toy train | Through the whole room | `dusk` | As in the hub |
 | Spinning cube | On the desk | `morning` | Warm white sun, blue sky |
+| Robot tag | On the floor, between the wardrobe and the rug | `early` | Low peach sun, pale blue sky |
 | Labyrinth | On the floor | `night` | Blue moonlight, warm lantern and star |
 
 A new demo picks a new spot in this room (bed, shelf, teepee, under the desk) and one of these times, or adds a time to `light_room()` in `art/room.py`. It does not get a new world such as space or a forest; build that out of toys instead, as the labyrinth is built out of picture books.
@@ -26,7 +27,7 @@ A new demo picks a new spot in this room (bed, shelf, teepee, under the desk) an
 
 ## Colour
 
-Toy colours are `TOYS` in `art/room.py`. Take from this list before inventing one.
+Toy colours are `TOYS` in `art/room.py`. Take from this list before inventing one. Paper on cardboard, as in robot tag's fort, uses paler versions of them.
 
 | Colour | Hex | Used for |
 | --- | --- | --- |
@@ -56,13 +57,15 @@ Use the functions in `art/kit.py`: `plastic` (the default), `wood`, `fabric`, `c
 
 ## Characters
 
-The cast is **Cube** (a wind-up shape sorter), the **Star** that fell out of it, the **Home** token, and the wooden train (**Engine** and **Wagon**), in `art/characters.py`. New characters are toys too: about 1 m tall, facing -Y, standing on z = 0, with big eyes or a simple sleeping face. The train is a vehicle instead: it points along +Y and its wheels stand on z = 0. Parts that move are separate objects listed in `MOVING` (`art/build.py`) and are animated from `src/world/cast.ts`.
+The cast is **Cube** (a wind-up shape sorter), the **Star** that fell out of it, the **Home** token, the wooden train (**Engine** and **Wagon**) and the wind-up **robots** (**Box**, **Drum** and **Egg**), in `art/characters.py`. A robot can have any toy colour but yellow, which means "press me". New characters are toys too: about 1 m tall, facing -Y, standing on z = 0, with big eyes or a simple sleeping face. The train is a vehicle instead: it points along +Y and its wheels stand on z = 0. Parts that move are separate objects listed in `MOVING` (`art/build.py`) and are animated from `src/world/cast.ts`.
 
 ## Motion
 
 - Things ease, never snap: use `ease()` from `src/world/effects.ts`. Whatever is picked lifts and swells slightly.
 - Every place has slow dust in the light (`motes`), tinted to match it.
 - Places change behind the iris. Never fade or cut.
+- Nothing is hurt or broken. Robots that are hit sit down and sleep, and nobody is angry.
+- Things the visitor holds may kick and sway; the view never does.
 - Never move or turn the view unasked. There are two exceptions. The labyrinth walks by itself after a pause. The train moves the visitor, but only after they press, and even there the horizon stays level: turn the view with the track, never tip or roll it, and build no loops.
 
 ## Sound
@@ -79,11 +82,11 @@ Everything is made in the browser (`src/sound/`); there are no audio files.
 
 - **The visitor stands still:** path-trace the place and project it, like the hub and the cube's desk. This is the best-looking option and the default.
 - **The visitor walks, or the scene is random:** use live models with ambient occlusion in vertex colours, like the labyrinth. Distant room and light still come from a render.
-- **The visitor travels on a fixed route:** bake light and colour onto simplified models of the whole room, like the train ride. They need no lights in the app and look right from any point of the route, but not away from it: what the route never shows is left out.
+- **The visitor travels on a fixed route, or walks through a place that never changes:** bake light and colour onto simplified models of the whole room, like the train ride and robot tag's fort. They need no lights in the app and look right from any point the visitor can reach, but not from elsewhere: what is never seen is left out.
 - Moving toys are always live, lit by the `.hdr` of the same place plus lights that match the render.
 - Both use the Khronos Neutral tone curve. Don't change it on one side only.
 
-For scale, one frame (both eyes together) now draws at most 250,000 triangles in the hub, 148,000 at the desk and at most 249,000 in the labyrinth. Stay in that range. The train ride draws about 140,000 in a usual frame and goes over the limit, to 290,000, only for a visitor who looks straight back at the cube.
+For scale, one frame (both eyes together) now draws at most 250,000 triangles in the hub, 148,000 at the desk, 249,000 in the labyrinth and 210,000 at the start of robot tag. Robot tag needs the most draw calls, about 430, because every robot is made of moving parts. Stay in that range. The train ride draws about 140,000 in a usual frame and goes over the limit, to 290,000, only for a visitor who looks straight back at the cube.
 
 ## Before you call it done
 
