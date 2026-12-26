@@ -35,7 +35,8 @@ For the ending, the owner chose **clear the level** over free play, where robots
 
 ## The place
 
-- **As a toy:** a fort of cardboard boxes and wooden blocks that a child built on the floor by the bedroom door, in `morning` light. No other place uses this spot.
+- **As a toy:** a fort of cardboard boxes and wooden blocks that a child built on the floor by the bedroom door, early in the morning. No other place uses this spot.
+- **Light:** the sun of `morning` falls through the window onto the middle of the room and never reaches the door. So this place adds a time to `light_room()`: the same morning, with the sun lower, laying long warm beams across the corridor and the big room against cool blue sky light. *(my call)*
 - **Name:** the sign says "Robot tag". The code, files and link use `robots` (`?demo=robots`).
 
 ```
@@ -63,6 +64,14 @@ The layout is from memory of the original; no map of it could be opened. The own
 
 - It is one fixed level. It has to fit the free floor between the teepee, the rocket, the rug and the bedroom door, about 30 × 22 VR metres; turn it to fit.
 - Walls are about 2.5 m, as in the labyrinth, so the bedroom shows above them and through the gaps. The floor just outside the gaps needs real geometry, not only the far picture.
+- You cannot leave the fort: the gaps stop you, but not your darts, and nor can you climb over the walls *(my call)*. From a block or in a jump you may see over them, so the bedroom around the fort must look right from eye heights up to about 2.6 m.
+- **A cardboard sign at the start** says what to do *(my call)*, to be read before the first step:
+
+  > Put the robots to sleep!
+  > Stick or hold: walk
+  > Trigger or tap: shoot
+  > A: jump or open
+
 - Every drop and rise has steps as well. Steps are shallow and your height glides over them.
 
 ## Controls
@@ -75,14 +84,16 @@ The owner chose the left stick, the right trigger and the A button. The rest com
 | Shoot | Right trigger or right shoulder button | Quick tap | Enter or click |
 | Interact | A, close to something usable and looking at it | Quick tap, likewise | Space |
 | Jump | A, anywhere else | None | Space |
-| Go home | B or menu, or A while aiming at the Home token | Tap while aiming at the token | Escape, Backspace |
+| Go home | B or menu, or A while aiming at the Home token | Tap while aiming at the token | Escape, Backspace, or Space at the token |
 
 - One press is one dart. Holding the trigger does nothing more.
 - One A press does one thing, in this order: home, interact, jump.
+- One tap does one thing, in this order: shoot a robot under the dot, home, interact, shoot. So a small robot at your feet never sends you home by accident. The trigger always shoots. *(my call)*
 - A touch of up to 0.35 s is a tap; a longer one walks, and letting go of it does nothing. At the Home token a slow press still counts, as in every other place. *(my call; to be tuned on the phone)*
 - The gamepad's other buttons do nothing here. *(my call)*
 - Other places keep their controls: there, A and the trigger both still confirm.
 - You are never walked automatically.
+- **Without head tracking** (motion access denied) you turn by dragging a finger, which only goes left and right. In that mode a dart finds a robot above or below the dot by itself, as in the original Doom, and the door and button only need to be faced. A gamepad alone cannot turn you then; that is an accepted limit, to be written in the functional description. *(my call)*
 
 ## What happens
 
@@ -97,7 +108,7 @@ The owner chose the left stick, the right trigger and the A button. The rest com
 
 **Robots.** Wind-up tin toys, new characters by the rules of `style-guide.md`: three body shapes, heights from 0.6 to 1.9 m, in the toy colours except yellow, which means "press me". They walk slowly with pauses and turns, avoid walls, blocks, steps, doorways and each other, and stay on the floor they started on. They never approach you on purpose, and stop and turn if you are in the way. You cannot walk through one, awake or asleep, and none may end up where it closes off the way.
 
-**The gun.** A foam dart blaster with a bulky rounded hood over a short barrel, the grip ahead of the magazine, and a dial with ∞ facing you where the ammo counter would be. Toy colours, no hand *(my call)*. It follows your gaze with a slight lag and kicks softly; the view itself never kicks. Hold it lower right, as far out as still looks held (0.6 to 0.9 m), clear of the reticle and inside what the lens shows in both eyes. It lifts when a wall is too close, so it never pokes through one, and drops out of sight while you look down for the Home token.
+**The gun.** A foam dart blaster with a bulky rounded hood over a short barrel, the grip ahead of the magazine, and a dial with ∞ facing you where the ammo counter would be. Toy colours, no hand *(my call)*. It follows your gaze with a slight lag and kicks softly; the view itself never kicks. Hold it lower right, as far out as still looks held (0.6 to 0.9 m), clear of the reticle and inside what the lens shows in both eyes. It lifts when a wall is too close, so it never pokes through one, and drops out of sight only while you aim at the Home token. The token appears from about 40° down here, a little lower than in the labyrinth, so that you can shoot at small robots nearby.
 
 **Jump.** Low and soft: about 0.55 m high and 0.6 s long. It gets you onto the low blocks (0.4 m) and straight out of the sunken middle. Nothing requires it.
 
