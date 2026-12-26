@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test'
+import { Vector3 } from 'three'
 import { mulberry32 } from '../src/maze/rng'
+import { aim, RANGE, type Target } from '../src/robots/aim'
 import { Body, JUMP_HEIGHT, JUMP_TIME, RADIUS } from '../src/robots/body'
 import { castRobots, COLOURS, KINDS, Round } from '../src/robots/round'
-import { CLEAR, ZONES, type Wanderer } from '../src/robots/wander'
+import { CLEAR, Wanderer, ZONES } from '../src/robots/wander'
 import { blockAt, dartBoxes, groundAt, LEVEL, solidWalls, type Box } from '../src/robots/level'
 
 const contains = (b: Box, x: number, y: number, z: number) => x > b.x1 && x < b.x2 && y > b.y1 && y < b.y2 && z > b.z1 && z < b.z2
@@ -237,23 +239,57 @@ describe('the robots', () => {
     live(round, 5)
     expect([first.x, first.z, first.walked]).toEqual([x, z, 0])
   })
-  test('never close off the way, wherever they fall asleep', () => {
+  test('never close off the way, however many of them fall asleep wherever they are', () => {
+    expect(CLEAR).toBeGreaterThan(2 * RADIUS)
+    for (let seed = 0; seed < 20; seed++) {
+      const robots = crowd(mulberry32(seed))
+      expect(robots.length).toBeGreaterThan(12)
+      expect(reaches(robots)).toBe(true)
+    }
+  })
+  test('leave the doorway and the button free', () => {
+    const { door, button } = LEVEL
+    for (let seed = 0; seed < 40; seed++) {
+      for (const { x, z, robot } of crowd(mulberry32(seed))) {
+        // As wide as the doorway, and more than a metre deep on both sides of it.
+        const aside = Math.max(door.z1 - z, z - door.z2, 0), away = Math.max(Math.abs(x - door.x) - 1.1, 0)
+        expect(Math.hypot(away, aside)).toBeGreaterThan(robot.radius - 0.001)
+        expect(Math.hypot(x - button.x, z - button.z) - robot.radius).toBeGreaterThan(2 * RADIUS)
+      }
+    }
+  })
+  test('never close off the way in a real round', () => {
     for (let seed = 0; seed < 30; seed++) {
       const round = new Round(seed), random = mulberry32(seed)
-      const order = round.robots.map((_, i) => i).sort(() => random() - 0.5)
-      for (const i of order) {
+      for (let i = 0; i < 10; i++) {
         live(round, 6 * random())
         round.sleep(i)
       }
-      expect(reaches(round)).toBe(true)
+      expect(reaches(round.robots)).toBe(true)
     }
   })
 })
 
+/** As many wide robots as the fort holds, which is more than ever play. */
+function crowd(random: () => number): Wanderer[] {
+  const robots: Wanderer[] = []
+  for (const zone of ['corridor', 'big', 'last'] as const) {
+    for (;;) {
+      let draws = 0
+      const patient = () => {
+        if (++draws > 600) throw new Error('full')
+        return random()
+      }
+      try { robots.push(new Wanderer({ kind: 'Box', colour: '', height: 1.9, radius: 0.551, zone }, patient, robots)) } catch { break }
+    }
+  }
+  return robots
+}
+
 /** Whether the visitor can walk, without jumping, from the start to within reach of the button. */
-function reaches(round: Round): boolean {
+function reaches(robots: Wanderer[]): boolean {
   const STEP = 0.1, walls = solidWalls(true)
-  const fits = (x: number, z: number) => !round.robots.some(r => Math.hypot(r.x - x, r.z - z) < RADIUS + r.robot.radius)
+  const fits = (x: number, z: number) => !robots.some(r => Math.hypot(r.x - x, r.z - z) < RADIUS + r.robot.radius)
     && !walls.some(w => x > Math.min(w.x1, w.x2) - 0.4 && x < Math.max(w.x1, w.x2) + 0.4 && z > Math.min(w.z1, w.z2) - 0.4 && z < Math.max(w.z1, w.z2) + 0.4)
   const height = (x: number, z: number) => Math.max(groundAt(x, z), blockAt(x, z) ?? -1)
   const seen = new Set(['0,12']), queue: [number, number][] = [[0, 12]]
@@ -283,5 +319,69 @@ describe('the round', () => {
     expect(round.awake).toBe(0)
     expect(round.press()).toBe('won')
     expect(round.press()).toBe('over')
+  })
+})
+
+describe('aiming', () => {
+  const boxes = dartBoxes(false)
+  const robot = (x: number, z: number, height = 1, y = 0): Target => ({ x, y, z, height, radius: 0.29 * height })
+  const eye = new Vector3(0, 1.6, -4)
+  const toward = (from: Vector3, x: number, y: number, z: number) => new Vector3(x, y, z).sub(from).normalize()
+
+  test('hits the near side of a robot', () => {
+    const target = robot(0, -9)
+    const found = aim(eye, toward(eye, 0, 0.5, -9), boxes, [target], false)
+    expect(found.robot).toBe(0)
+    const flat = found.distance * 5 / Math.hypot(5, 1.1)
+    expect(flat).toBeGreaterThan(5 - 0.29 - 0.08)
+    expect(flat).toBeLessThan(5 - 0.29 + 0.01)
+  })
+  test('stops at walls, the floor, and the end of its range', () => {
+    expect(aim(eye, new Vector3(1, 0, 0), boxes, [], false)).toEqual({ robot: -1, distance: expect.closeTo(1.9) })
+    expect(aim(eye, new Vector3(0, -1, 0), boxes, [], false)).toEqual({ robot: -1, distance: expect.closeTo(1.6) })
+    expect(aim(eye, new Vector3(0, 1, 0), boxes, [], false)).toEqual({ robot: -1, distance: RANGE })
+  })
+  test('finds the floor of the sunken middle, not the one that is missing there', () => {
+    const over = new Vector3(-4, 1.6, -18.5)
+    expect(aim(over, new Vector3(0, -1, 0), boxes, [], false).distance).toBeCloseTo(2.05)
+  })
+  test('lands on a ramp, not inside it', () => {
+    const above = new Vector3(0, 2.05, 1), spot = new Vector3(0, groundAt(0, -2.2), -2.2)
+    expect(aim(above, toward(above, spot.x, spot.y, spot.z), boxes, [], false).distance).toBeCloseTo(above.distanceTo(spot))
+  })
+  test('reaches the bedroom floor through a gap', () => {
+    const at = new Vector3(0, 1.6, -4.75)
+    const found = aim(at, toward(at, -2, 1.2, -4.75), boxes, [], false)
+    expect(found.distance).toBeGreaterThan(8)
+    expect(found.distance).toBeLessThan(12)
+  })
+  test('a wall in front saves a robot behind it', () => {
+    const behind = robot(5, -4)
+    expect(aim(eye, toward(eye, 5, 0.5, -4), boxes, [behind], false).robot).toBe(-1)
+  })
+  test('a block hides a robot that is lower than the line of sight, not a tall one', () => {
+    const block = LEVEL.blocks[0], x = (block.x1 + block.x2) / 2
+    const low = new Vector3(x, 0.5, block.z2 + 2)
+    const tall = robot(x, block.z1 - 1, 1.5), small = robot(x, block.z1 - 1, 0.3)
+    expect(aim(low, toward(low, x, 0.7, block.z1 - 1), boxes, [tall], false).robot).toBe(0)
+    expect(aim(low, toward(low, x, 0.1, block.z1 - 1), boxes, [small], false).robot).toBe(-1)
+  })
+  test('the nearer of two robots is hit', () => {
+    expect(aim(eye, toward(eye, 0, 0.5, -9), boxes, [robot(0, -9, 1.8), robot(0, -6.5, 1.8)], false).robot).toBe(1)
+  })
+  test('forgives a near miss, but not a wide one', () => {
+    expect(aim(eye, toward(eye, 0.33, 0.5, -9), boxes, [robot(0, -9)], false).robot).toBe(0)
+    expect(aim(eye, toward(eye, 0.5, 0.5, -9), boxes, [robot(0, -9)], false).robot).toBe(-1)
+  })
+  test('without head tracking a level look finds small robots, and only then', () => {
+    const level = new Vector3(0, 0, -1), small = robot(0.2, -9, 0.6)
+    expect(aim(eye, level, boxes, [small], false).robot).toBe(-1)
+    const found = aim(eye, level, boxes, [small], true)
+    expect(found.robot).toBe(0)
+    const middle = new Vector3(0.2, 0.3, -9).distanceTo(eye)
+    expect(found.distance).toBeLessThan(middle - small.radius + 0.01)
+    expect(found.distance).toBeGreaterThan(middle - small.radius - 0.1)
+    expect(aim(eye, level, boxes, [robot(2, -9, 0.6)], true).robot).toBe(-1) // too far to the side
+    expect(aim(eye, new Vector3(1, 0, 0), boxes, [robot(5, -4, 0.6)], true).robot).toBe(-1) // behind the wall
   })
 })
