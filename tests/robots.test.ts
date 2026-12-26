@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { mulberry32 } from '../src/maze/rng'
 import { Body, JUMP_HEIGHT, JUMP_TIME, RADIUS } from '../src/robots/body'
+import { castRobots, COLOURS, KINDS, Round } from '../src/robots/round'
+import { CLEAR, ZONES, type Wanderer } from '../src/robots/wander'
 import { blockAt, dartBoxes, groundAt, LEVEL, solidWalls, type Box } from '../src/robots/level'
 
 const contains = (b: Box, x: number, y: number, z: number) => x > b.x1 && x < b.x2 && y > b.y1 && y < b.y2 && z > b.z1 && z < b.z2
@@ -175,5 +177,111 @@ describe('the visitor', () => {
     const touched = at(0, -5.5) // already closer than it could have walked
     walk(touched, 0, 2, 0.5, 1 / 60, [robot])
     expect(touched.z).toBeGreaterThan(-4.6)
+  })
+})
+
+describe('the robots', () => {
+  const nobody = { x: 0, z: 1.2 }
+  const apart = (a: Wanderer, b: Wanderer) => Math.hypot(a.x - b.x, a.z - b.z) - a.robot.radius - b.robot.radius
+  const live = (round: Round, seconds: number, each: () => void = () => {}, visitor = nobody) => {
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      round.robots.forEach(r => r.step(1 / 30, visitor))
+      each()
+    }
+  }
+
+  test('are ten, of every kind, small and tall, in many colours, none of them yellow', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const cast = castRobots(seed)
+      expect(cast.length).toBe(10)
+      expect(['corridor', 'big', 'pit', 'last'].map(z => cast.filter(r => r.zone === z).length)).toEqual([2, 4, 1, 3])
+      expect(new Set(cast.map(r => r.kind)).size).toBe(KINDS.length)
+      const heights = cast.map(r => r.height)
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(0.6)
+      expect(Math.min(...heights)).toBeLessThan(0.8)
+      expect(Math.max(...heights)).toBeLessThanOrEqual(1.9)
+      expect(Math.max(...heights)).toBeGreaterThan(1.6)
+      for (const c of COLOURS) expect(cast.filter(r => r.colour === c).length).toBeLessThanOrEqual(2)
+    }
+    expect(COLOURS).not.toContain('#ffc42e')
+  })
+  test('are the same for the same seed only', () => {
+    expect(castRobots(7)).toEqual(castRobots(7))
+    expect(castRobots(7)).not.toEqual(castRobots(8))
+  })
+  test('wander about their own part of the fort, and keep their distance', () => {
+    for (const seed of [1, 2, 3]) {
+      const round = new Round(seed)
+      const way = round.robots.map(() => 0)
+      live(round, 60, () => {
+        round.robots.forEach((r, i) => {
+          way[i] += r.walked
+          expect(r.walked * 30).toBeLessThan(0.75)
+          expect(ZONES[r.robot.zone].some(z => r.x - r.robot.radius > z.x1 - 0.01 && r.x + r.robot.radius < z.x2 + 0.01 && r.z - r.robot.radius > z.z1 - 0.01 && r.z + r.robot.radius < z.z2 + 0.01)).toBe(true)
+          for (const o of round.robots.slice(i + 1)) if (apart(r, o) < CLEAR - 0.01) throw new Error(`${i} is ${apart(r, o)} m from another`)
+        })
+      })
+      for (const metres of way) expect(metres).toBeGreaterThan(2)
+    }
+  })
+  test('stop for a visitor who stands in the way', () => {
+    const round = new Round(4), visitor = { x: 0, z: -7.5 }
+    const near = () => Math.min(...round.robots.map(r => Math.hypot(r.x - visitor.x, r.z - visitor.z) - r.robot.radius))
+    const before = near()
+    live(round, 60, () => expect(near()).toBeGreaterThanOrEqual(Math.min(before, RADIUS + 0.55)), visitor)
+  })
+  test('one that sleeps stays where it is', () => {
+    const round = new Round(5), first = round.robots[0]
+    round.sleep(0)
+    const { x, z } = first
+    live(round, 5)
+    expect([first.x, first.z, first.walked]).toEqual([x, z, 0])
+  })
+  test('never close off the way, wherever they fall asleep', () => {
+    for (let seed = 0; seed < 30; seed++) {
+      const round = new Round(seed), random = mulberry32(seed)
+      const order = round.robots.map((_, i) => i).sort(() => random() - 0.5)
+      for (const i of order) {
+        live(round, 6 * random())
+        round.sleep(i)
+      }
+      expect(reaches(round)).toBe(true)
+    }
+  })
+})
+
+/** Whether the visitor can walk, without jumping, from the start to within reach of the button. */
+function reaches(round: Round): boolean {
+  const STEP = 0.1, walls = solidWalls(true)
+  const fits = (x: number, z: number) => !round.robots.some(r => Math.hypot(r.x - x, r.z - z) < RADIUS + r.robot.radius)
+    && !walls.some(w => x > Math.min(w.x1, w.x2) - 0.4 && x < Math.max(w.x1, w.x2) + 0.4 && z > Math.min(w.z1, w.z2) - 0.4 && z < Math.max(w.z1, w.z2) + 0.4)
+  const height = (x: number, z: number) => Math.max(groundAt(x, z), blockAt(x, z) ?? -1)
+  const seen = new Set(['0,12']), queue: [number, number][] = [[0, 12]]
+  while (queue.length) {
+    const [i, k] = queue.shift()!
+    if (Math.hypot(i * STEP - LEVEL.button.x, k * STEP - LEVEL.button.z) < 1) return true
+    for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = (i + di) * STEP, z = (k + dk) * STEP, key = `${i + di},${k + dk}`
+      if (seen.has(key) || !fits(x, z) || height(x, z) - height(i * STEP, k * STEP) > 0.2) continue
+      seen.add(key)
+      queue.push([i + di, k + dk])
+    }
+  }
+  return false
+}
+
+describe('the round', () => {
+  test('is won by the button once everyone sleeps, and only once', () => {
+    const round = new Round(3)
+    expect(round.awake).toBe(10)
+    expect(round.press()).toBe('early')
+    for (let i = 0; i < 9; i++) expect(round.sleep(i)).toBe(true)
+    expect(round.sleep(4)).toBe(false) // a second dart changes nothing
+    expect(round.awake).toBe(1)
+    expect(round.press()).toBe('early')
+    round.sleep(9)
+    expect(round.awake).toBe(0)
+    expect(round.press()).toBe('won')
+    expect(round.press()).toBe('over')
   })
 })
