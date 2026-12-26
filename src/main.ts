@@ -51,8 +51,9 @@ function enter(tracking: boolean): void {
   const head = byId('head') as unknown as { object3D: { rotation: { y: number } } }
   // Added only now: on iOS, A-Frame 1.8 looks for the scene's permission component while the page
   // is still loading, fails, and never hears that motion was allowed. Without sensors, dragging a
-  // finger is the only way left to look around.
-  byId('head').setAttribute('look-controls', `touchEnabled: ${!tracking}`)
+  // finger is the only way left to look around. After a reload A-Frame takes a remembered "denied"
+  // for a yes, and would point the view at the floor: tell it not to listen to sensors at all.
+  byId('head').setAttribute('look-controls', `touchEnabled: ${!tracking}; magicWindowTrackingEnabled: ${tracking}`)
   if (tracking) scene.emit('deviceorientationpermissiongranted')
   const rig = byId('rig') as unknown as { object3D: Scene }
   director = new Director({
