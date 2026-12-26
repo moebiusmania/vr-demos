@@ -27,6 +27,30 @@ export function glow(color: ColorRepresentation, size: number, opacity: number):
   return sprite
 }
 
+let snoreMap: Texture | null = null
+
+/** A drawn "z", for those who sleep. */
+export function snore(size: number): Sprite {
+  if (!snoreMap) {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 128
+    const g = canvas.getContext('2d')!
+    g.lineJoin = g.lineCap = 'round'
+    for (const [width, color] of [[44, '#33243d'], [24, '#fff3dc']] as const) {
+      g.lineWidth = width
+      g.strokeStyle = color
+      g.beginPath()
+      for (const [x, y] of [[36, 36], [92, 36], [36, 92], [92, 92]]) g.lineTo(x, y)
+      g.stroke()
+    }
+    snoreMap = new CanvasTexture(canvas)
+    snoreMap.colorSpace = SRGBColorSpace
+  }
+  const sprite = new Sprite(new SpriteMaterial({ map: snoreMap, transparent: true, depthWrite: false, toneMapped: false, fog: false }))
+  sprite.scale.setScalar(size)
+  return sprite
+}
+
 /** Contact shadow for a live object standing on a rendered floor. */
 export function contactShadow(radius: number, opacity: number): Mesh {
   shadowMap ??= radial([[0, 'rgba(30,8,40,1)'], [0.55, 'rgba(30,8,40,0.75)'], [1, 'rgba(30,8,40,0)']])

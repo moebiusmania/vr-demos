@@ -2,7 +2,7 @@ import { InstancedMesh, type Object3D, type PerspectiveCamera, type Scene, type 
 import type { Input } from '../input/controls'
 import type { Air } from '../sound/places'
 
-export type Place = 'ready' | 'hub' | 'spinning-cube' | 'train' | 'labyrinth'
+export type Place = 'ready' | 'hub' | 'spinning-cube' | 'train' | 'labyrinth' | 'robots'
 
 export interface World {
   renderer: WebGLRenderer

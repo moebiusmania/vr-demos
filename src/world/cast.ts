@@ -1,7 +1,8 @@
 import { Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3, type ColorRepresentation, type Object3D, type Sprite } from 'three'
 import type { Timetable } from '../ride/timetable'
+import type { Robot } from '../robots/wander'
 import { character } from './assets'
-import { contactShadow, ease, glow } from './effects'
+import { contactShadow, ease, glow, snore } from './effects'
 
 const X = new Vector3(1, 0, 0)
 
@@ -173,6 +174,111 @@ export class Car {
   /** Shapes and materials are shared with every other car, except a repainted one. */
   dispose(): void {
     this.own?.dispose()
+  }
+}
+
+const SEAT = 0.075 // m of a 1 m robot: from its hips to the floor when it sits
+const SNORE = 2.6 // s from one z to the next
+
+/** A wind-up robot. Its root stands on the floor and looks along -z. */
+export class RobotToy {
+  readonly root = new Group()
+  /** What moves when it hops or sits down. Things that stick to the robot belong in here. */
+  readonly body: Object3D
+  asleep = false
+  /** 0 calm, 1 hopping on the spot. */
+  excited = 0
+  private readonly head: Object3D
+  private readonly arms: Object3D[]
+  private readonly legs: Object3D[]
+  private readonly key: Object3D
+  private readonly lids: { lid: Object3D; rest: Quaternion }[]
+  private readonly shadow: Mesh
+  private readonly dream = snore(0.16)
+  private readonly turn = new Quaternion()
+  private clock = Math.random() * 10
+  private stride = 0
+  private pace = 0
+  private hop = 0
+  private sleep = 0
+  private blinkAt = this.clock + 1 + 3 * Math.random()
+
+  static async load({ kind, colour, height, radius }: Omit<Robot, 'zone'>): Promise<RobotToy> {
+    const model = await character(`Robot${kind}`)
+    let paint: MeshStandardMaterial | null = null
+    model.traverse(o => {
+      if (!(o instanceof Mesh) || (o.material as MeshStandardMaterial).name !== 'robot_paint') return
+      paint ??= (o.material as MeshStandardMaterial).clone()
+      paint.color.set(colour)
+      o.material = paint
+    })
+    if (!paint) throw new Error(`Robot${kind} has nothing to paint`)
+    return new RobotToy(model, paint, height, radius)
+  }
+
+  private constructor(model: Object3D, private readonly paint: MeshStandardMaterial, private readonly height: number, radius: number) {
+    // The exporter numbers parts that share a name with another character's.
+    const part = (name: string) => {
+      const found = model.children.find(o => new RegExp(`^${name}\\d*$`).test(o.name))
+      if (!found) throw new Error(`${model.name} has no ${name}`)
+      return found
+    }
+    this.head = part('Head')
+    this.arms = [part('ArmL'), part('ArmR')]
+    this.legs = [part('StepL'), part('StepR')]
+    this.key = part('Key')
+    this.lids = this.head.children.filter(o => o.name.startsWith('Lid')).map(lid => ({ lid, rest: lid.quaternion.clone() }))
+    model.rotation.y = Math.PI // modelled looking the other way
+    model.scale.setScalar(height)
+    this.body = model
+    this.shadow = contactShadow(radius * 1.45, 0.5)
+    this.dream.visible = false
+    this.root.add(model, this.shadow, this.dream)
+  }
+
+  /** walked: m since the last frame. */
+  update(dt: number, walked: number): void {
+    this.clock += dt
+    const h = this.height, t = this.clock
+    this.sleep = ease(this.sleep, this.asleep ? 1 : 0, 3.2, dt)
+    this.pace = ease(this.pace, walked > 0 ? 1 : 0, 10, dt)
+    this.hop = ease(this.hop, this.asleep ? 0 : this.excited, 9, dt)
+    this.stride += walked / h * 9 // short legs take many steps
+    const awake = 1 - this.sleep, swing = Math.sin(this.stride) * this.pace * awake
+
+    this.legs.forEach((leg, i) => { leg.rotation.x = (i ? -0.6 : 0.6) * swing - Math.PI / 2 * this.sleep })
+    this.arms.forEach((arm, i) => {
+      const side = i ? 1 : -1
+      arm.rotation.x = (i ? 0.7 : -0.7) * swing
+      arm.rotation.z = side * (0.08 * Math.sin(t * 2.1 + i) * awake + this.hop * (1.9 + 0.35 * Math.sin(t * 15)) - 0.12 * this.sleep)
+    })
+    const seat = this.legs[0].position.y - SEAT
+    this.body.position.y = h * (0.02 * Math.abs(swing) - seat * this.sleep + 0.16 * this.hop * Math.abs(Math.sin(t * 8)))
+    this.body.rotation.z = 0.05 * Math.cos(this.stride) * this.pace * awake + 0.07 * this.sleep
+    this.head.rotation.x = 0.42 * this.sleep + 0.03 * Math.sin(t * 1.3) * this.sleep
+    this.head.rotation.y = 0.16 * Math.sin(t * 0.7) * awake
+    this.key.rotation.z -= dt * (1.6 + 5 * this.pace + 9 * this.hop) * awake ** 2 // winds down
+
+    const blink = t - this.blinkAt
+    if (blink > 0.2) this.blinkAt = t + 1.5 + 3.5 * Math.random()
+    const shut = Math.max(this.sleep, blink > 0 ? Math.sin(Math.PI * Math.min(1, blink / 0.2)) : 0)
+    for (const { lid, rest } of this.lids) lid.quaternion.copy(rest).multiply(this.turn.setFromAxisAngle(X, shut * 2.25))
+
+    this.dream.visible = this.sleep > 0.9
+    if (this.dream.visible) {
+      const rise = t % SNORE / SNORE
+      this.dream.position.set(0.18 * h + 0.07 * Math.sin(rise * 7), h * 0.86 + 0.5 * rise, 0)
+      this.dream.scale.setScalar(0.07 + 0.13 * rise)
+      this.dream.material.opacity = Math.min(1, 4 * rise) * Math.min(1, 3 * (1 - rise))
+    }
+  }
+
+  /** The shapes are shared with every other robot of its kind. */
+  dispose(): void {
+    this.paint.dispose()
+    this.dream.material.dispose()
+    this.shadow.geometry.dispose()
+    ;(this.shadow.material as MeshBasicMaterial).dispose()
   }
 }
 

@@ -4,12 +4,14 @@ import {
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
+import type { Kind } from '../robots/wander'
 
 const FILES = {
   hub: ['hub-room.webp', 'hub-set.webp', 'hub.glb', 'hub.hdr', 'characters.glb', 'card.webp'],
   'spinning-cube': ['cube-room.webp', 'cube-set.webp', 'cube.glb', 'cube.hdr'],
   train: ['train-room.webp', 'train-track.webp', 'train-room.glb', 'train.glb', 'train.hdr'],
   labyrinth: ['labyrinth-room.webp', 'labyrinth-mat.webp', 'labyrinth.glb', 'labyrinth.hdr'],
+  robots: ['robots-level.webp', 'robots-around.webp', 'robots-level.glb', 'robots.glb', 'robots.hdr'],
 }
 
 const cache = new Map<string, Promise<Blob>>()
@@ -62,7 +64,7 @@ export async function model(name: string): Promise<Group> {
 let characters: Promise<Group> | null = null
 
 /** The cast is in every place, so it is parsed once and shared. */
-export function character(name: 'Cube' | 'Star' | 'Home' | 'Engine' | 'Wagon') {
+export function character(name: 'Cube' | 'Star' | 'Home' | 'Engine' | 'Wagon' | `Robot${Kind}`) {
   characters ??= model('characters.glb').catch(e => { characters = null; throw e })
   return characters.then(cast => {
     const found = cast.getObjectByName(name)

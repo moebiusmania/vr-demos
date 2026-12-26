@@ -91,3 +91,10 @@ export function aim(eye: Vector3, gaze: Vector3, boxes: readonly Box[], robots: 
   })
   return found
 }
+
+/** Whether something is close enough to touch, and looked at. helped: facing it is enough. */
+export function touches(eye: Vector3, gaze: Vector3, box: Box, reach: number, helped: boolean): boolean {
+  if (!helped) return intoBox(eye, gaze, box) <= reach
+  const level = eye.clone().setY((box.y1 + box.y2) / 2), way = gaze.clone().setY(0)
+  return way.lengthSq() > 1e-6 && intoBox(level, way.normalize(), box) <= reach
+}

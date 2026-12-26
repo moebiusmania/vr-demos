@@ -3,6 +3,7 @@ import { Controls } from '../input/controls'
 import { hub } from '../stages/hub'
 import { labyrinth } from '../stages/labyrinth'
 import { ready } from '../stages/ready'
+import { robots } from '../stages/robots'
 import { spinningCube } from '../stages/spinning-cube'
 import type { Score } from '../sound/music'
 import type { Sound } from '../sound/sound'
@@ -12,8 +13,8 @@ import { IRIS_OPEN, type LensStereoEffect } from '../stereo/lens-stereo-effect'
 import { preload } from './assets'
 import { Reticle } from './reticle'
 
-const PLACES: Record<Place, (world: World) => Promise<Stage>> = { ready, hub, 'spinning-cube': spinningCube, train, labyrinth }
-const MUSIC: Record<Place, Score | null> = { ready: null, hub: 'hub', 'spinning-cube': 'cube', train: 'hub', labyrinth: 'labyrinth' }
+const PLACES: Record<Place, (world: World) => Promise<Stage>> = { ready, hub, 'spinning-cube': spinningCube, train, labyrinth, robots }
+const MUSIC: Record<Place, Score | null> = { ready: null, hub: 'hub', 'spinning-cube': 'cube', train: 'hub', labyrinth: 'labyrinth', robots: 'robots' }
 const CLOTH = 0.15, PRESS = 0.35 // how loud the circle and a press are
 const OPEN_TIME = 0.75, CLOSE_TIME = 0.4 // s
 const RETRY = 2000 // ms between attempts when a download fails
@@ -80,7 +81,7 @@ export class Director {
       if (place !== 'labyrinth') this.world.faceYaw(0)
       this.sound.enter(MUSIC[place])
     })
-    if (place === 'hub') void preload('spinning-cube').then(() => preload('labyrinth')).then(() => preload('train'))
+    if (place === 'hub') void preload('spinning-cube').then(() => preload('labyrinth')).then(() => preload('robots')).then(() => preload('train'))
   }
 
   private async behindIris(change: () => Promise<void>): Promise<void> {
@@ -108,6 +109,8 @@ export class Director {
     camera.getWorldDirection(this.gaze)
     this.sound.update(camera.matrixWorldInverse)
     const next = this.stage?.update({ dt: Math.min(dt, 0.25), time: this.clock, input: this.busy ? { ...input, select: false, back: false, trigger: false, action: false, tap: null } : input, eye: this.eye, gaze: this.gaze })
+    camera.updateWorldMatrix(true, false)
+    camera.getWorldPosition(this.eye) // the stage may have moved you
     const aim = this.stage?.reticle
     this.reticle.update(dt, this.eye, this.gaze, !!aim, !!aim?.onTarget, aim?.distance ?? 3)
     if (next && !this.busy) {

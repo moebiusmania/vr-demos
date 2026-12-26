@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { Vector3 } from 'three'
 import { TAP, type Input } from '../src/input/controls'
 import { mulberry32 } from '../src/maze/rng'
-import { aim, RANGE, type Target } from '../src/robots/aim'
+import { aim, RANGE, touches, type Target } from '../src/robots/aim'
 import { Body, JUMP_HEIGHT, JUMP_TIME, RADIUS } from '../src/robots/body'
 import { castRobots, COLOURS, KINDS, Round } from '../src/robots/round'
 import { CLEAR, Wanderer, ZONES } from '../src/robots/wander'
@@ -35,7 +35,7 @@ describe('the fort', () => {
   })
   test('only the doorway changes when the door opens', () => {
     const { x, z1, z2 } = LEVEL.door
-    const across = (open: boolean) => solidWalls(open).filter(w => w.x1 === x && w.x2 === x && Math.min(w.z1, w.z2) < (z1 + z2) / 2 && Math.max(w.z1, w.z2) > (z1 + z2) / 2)
+    const across = (open: boolean) => solidWalls(open).filter(w => w.x1 === w.x2 && Math.abs(w.x1 - x) < 0.3 && Math.min(w.z1, w.z2) < (z1 + z2) / 2 && Math.max(w.z1, w.z2) > (z1 + z2) / 2)
     expect(across(false).length).toBe(1)
     expect(across(true).length).toBe(0)
     expect(solidWalls(false).length - solidWalls(true).length).toBe(1)
@@ -52,7 +52,7 @@ describe('the fort', () => {
     }
     const [first, second] = wall.openings.toSorted((a, b) => a.from - b.from)
     expect(at(wall.x1, 1.3, (first.to + second.from) / 2)).toBe(true)
-    const door = [LEVEL.door.x, 1, (LEVEL.door.z1 + LEVEL.door.z2) / 2] as const
+    const door = [LEVEL.door.x + 0.15, 1, (LEVEL.door.z1 + LEVEL.door.z2) / 2] as const
     expect(at(...door)).toBe(true)
     expect(dartBoxes(true).some(b => contains(b, ...door))).toBe(false)
   })
@@ -65,6 +65,24 @@ describe('the fort', () => {
       expect(dartBoxes(true).some(box => contains(box, x, 0.2, z))).toBe(true)
     }
     expect(blockAt(0, -4)).toBe(null)
+  })
+})
+
+describe('the door', () => {
+  const inDoorway = (z: number, open: boolean) => dartBoxes(open).filter(b => b.x1 < -10.5 && b.x2 > -11.2 && b.z1 < z && b.z2 > z && b.y1 < 1 && b.y2 > 1)
+  test('hangs in front of the wall while it is shut, and is gone when it is open', () => {
+    const [shutter, ...more] = inDoorway(-18.5, false)
+    expect(more).toEqual([])
+    expect(shutter.x1).toBeCloseTo(-10.9)
+    expect(shutter.x2).toBeCloseTo(-10.78)
+    expect(inDoorway(-18.5, true)).toEqual([])
+  })
+  test('keeps your face off it', () => {
+    const body = new Body(-9, -18.5)
+    for (let i = 0; i < 120; i++) body.step({ x: -2 / 60, z: 0 }, 1 / 60, solidWalls(false), [])
+    expect(body.x).toBeGreaterThan(-10.78 + 0.25)
+    for (let i = 0; i < 120; i++) body.step({ x: -2 / 60, z: 0 }, 1 / 60, solidWalls(true), [])
+    expect(body.x).toBeLessThan(-12)
   })
 })
 
@@ -436,5 +454,22 @@ describe('what a press means', () => {
     expect(walk({ resting: TAP - 0.01 })).toEqual({ strafe: 0, forward: 0 })
     expect(walk({ resting: TAP + 0.01 })).toEqual({ strafe: 0, forward: 1 })
     expect(walk({ resting: 2 }, { home: true })).toEqual({ strafe: 0, forward: 0 })
+  })
+})
+
+describe('reaching for something', () => {
+  const box = { x1: -1, x2: 1, z1: -5, z2: -4.8, y1: 1, y2: 2 }
+  const ahead = new Vector3(0, 0, -1), low = new Vector3(0, -1, -0.5).normalize()
+  test('works from close by, looking at it', () => {
+    expect(touches(new Vector3(0, 1.6, -3), ahead, box, 2, false)).toBe(true)
+    expect(touches(new Vector3(0, 1.6, -2), ahead, box, 2, false)).toBe(false) // too far
+    expect(touches(new Vector3(0, 1.6, -3), low, box, 2, false)).toBe(false) // looking at the floor
+    expect(touches(new Vector3(0, 1.6, -3), new Vector3(1, 0, 0), box, 2, false)).toBe(false)
+  })
+  test('without head tracking it is enough to face it', () => {
+    const high = { ...box, y1: 0.2, y2: 0.5 }
+    expect(touches(new Vector3(0, 1.6, -3), ahead, high, 2, false)).toBe(false)
+    expect(touches(new Vector3(0, 1.6, -3), ahead, high, 2, true)).toBe(true)
+    expect(touches(new Vector3(0, 1.6, -3), new Vector3(1, 0, 0), high, 2, true)).toBe(false)
   })
 })

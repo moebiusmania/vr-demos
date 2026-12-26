@@ -31,6 +31,12 @@ export const OUTSIDE = -0.45
 export const WALL_TOP = 2.5
 export const THICKNESS = 0.2
 
+/** The shutter, which hangs in front of the wall while it is shut. */
+export const SHUTTER: Box = {
+  x1: LEVEL.door.x + THICKNESS / 2, x2: LEVEL.door.x + THICKNESS / 2 + 0.12,
+  z1: LEVEL.door.z1, z2: LEVEL.door.z2, y1: 0, y2: LEVEL.door.height,
+}
+
 const within = (r: Rect, x: number, z: number) => x >= r.x1 && x <= r.x2 && z >= r.z1 && z <= r.z2
 const tops = LEVEL.floors.toReversed()
 
@@ -59,7 +65,9 @@ export function solidWalls(doorOpen: boolean): Wall[] {
     const [start, end] = x1 === x2 ? [z1, z2] : [x1, x2]
     // The sides stop short of the doorway by half a thickness, which is what a wall adds at its ends.
     const sides = [piece(start, door.from - THICKNESS / 2), piece(door.to + THICKNESS / 2, end)]
-    return doorOpen ? sides : [...sides, piece(door.from, door.to)]
+    if (doorOpen) return sides
+    const x = (SHUTTER.x1 + SHUTTER.x2) / 2
+    return [...sides, { x1: x, x2: x, z1: door.from, z2: door.to }]
   })
 }
 
@@ -74,10 +82,9 @@ export function dartBoxes(doorOpen: boolean): Box[] {
     let at = start - half
     for (const o of openings.toSorted((a, b) => a.from - b.from)) {
       boxes.push(piece(at, o.from, OUTSIDE, WALL_TOP), piece(o.from, o.to, OUTSIDE, o.y1), piece(o.from, o.to, o.y2, WALL_TOP))
-      if (o.door && !doorOpen) boxes.push(piece(o.from, o.to, o.y1, o.y2))
       at = o.to
     }
     return [...boxes, piece(at, end + half, OUTSIDE, WALL_TOP)]
   })
-  return [...walls, ...LEVEL.blocks]
+  return [...walls, ...LEVEL.blocks, ...doorOpen ? [] : [SHUTTER]]
 }
