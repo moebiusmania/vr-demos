@@ -150,8 +150,8 @@ def proxies(place_name):
     s, _, _ = scene_for(place_name)
     bpy.context.view_layer.update()
     inverse = s.root.matrix_world.inverted()
-    obs = [merged(n, [e], inverse, {"SetHint": 6000, "SetTrain": 12000}.get(n, 14000)) for n, e in s.near.items()]
-    obs.append(merged("Mid", s.mid, inverse, 22000))
+    obs = [merged(n, [e], inverse, {"SetHint": 2500, "SetTrain": 9000}.get(n, 8000 if place_name == "hub" else 14000)) for n, e in s.near.items()]
+    obs.append(merged("Mid", s.mid, inverse, 14000 if place_name == "hub" else 22000))
     if place_name == "hub":
         ground = [(-45, -45), (45, -45), (45, 45), (-45, 45)]
     else:  # the desk top; past its edge there is only the far room

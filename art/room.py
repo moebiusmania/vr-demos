@@ -579,7 +579,7 @@ def light_room(time, coll):
 
     cfg = {
         # As the morning, but the sun is so low that it reaches the bedroom door.
-        "early": dict(sun=((0.05, 1, 0.36), 11.5, "#ffdcb0"), sky=("#a9d4ff", 74, 1.1), lamp=0, fairy=0.4, tent=1.0, fill=("#ffeada", 34), bounce=("#bcdcff", 30), world=("#b8d6ff", 0.13)),
+        "early": dict(sun=((0.05, 1, 0.36), 9.0, "#ffdcb0"), sky=("#a9d4ff", 74, 1.1), lamp=0, fairy=0.4, tent=1.0, fill=("#ffeada", 34), bounce=("#bcdcff", 30), world=("#b8d6ff", 0.13)),
         "morning": dict(sun=((-0.62, 1, 0.82), 10.5, "#fff0d0"), sky=("#a9d8ff", 70, 1.1), lamp=0, fairy=0.4, tent=1.0, fill=("#ffe2c0", 30), bounce=("#bfe2ff", 22), world=("#bcdcff", 0.10)),
         "dusk": dict(sun=((0.42, 1, 0.40), 13.0, "#ffa65c"), sky=("#ffb48c", 30, 1.0), lamp=9, fairy=5, tent=9, fill=("#a7a4ff", 66), bounce=("#8a9cff", 34), world=("#7f7be0", 0.14)),
         "night": dict(sun=((-0.3, 1, 0.72), 5.5, "#9dbcff"), sky=("#6a92ff", 30, 1.0), lamp=0, fairy=13, tent=34, fill=("#5f78f0", 30), bounce=("#5a66ff", 20), world=("#2c4690", 0.16)),

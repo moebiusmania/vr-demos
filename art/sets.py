@@ -153,31 +153,45 @@ def drum(s, parent, r, h):
         s.put(ball("Bead", 0.036, gold, 16, 8), (r * 0.98 * math.cos(a), r * 0.98 * math.sin(a), 0.1), parent=parent)
 
 
+def around(angle, far=3.6):
+    """The place at this angle from straight ahead, in degrees, and the turn that makes a toy there face you."""
+    a = math.radians(angle)
+    return (far * math.sin(a), far * math.cos(a)), -a
+
+
 def hub():
     s = Set(room.stage("Hub", -0.55, -0.15, room.RUG_TOP))
     bpy.context.view_layer.update()
 
-    left = s.group("SetCube", (-2.45, 2.65, 0), 0.72)
-    drum(s, left, 0.8, 0.62)
-    sign(s, left, "Spinning cube", "#f2503f", (0, 0.82, 2.22), 2.15, 0.52, 0.31)
+    (x, y), turn = around(-62)
+    cubes = s.group("SetCube", (x, y, 0), turn)
+    drum(s, cubes, 0.8, 0.62)
+    sign(s, cubes, "Spinning cube", "#f2503f", (0, 0.82, 2.22), 2.15, 0.52, 0.31)
     cube = characters.build_cube(s.coll, "ActorCube")
     s.actor(cube)
-    cube.location, cube.scale, cube.rotation_euler = (-2.45, 2.65, 0.62), (0.82,) * 3, (0, 0, 0.72)
+    cube.location, cube.scale, cube.rotation_euler = (x, y, 0.62), (0.82,) * 3, (0, 0, turn)
 
-    middle = s.group("SetTrain", (0, 4.2, 0))
-    mini_ride(s, middle)
-    sign(s, middle, "Toy train", "#8a63d2", (0, 1.2, 2.5), 1.95, 0.58, 0.38, ("#ff8a2b", "#12b5ae"))
+    (x, y), turn = around(-20, 4.4)
+    train = s.group("SetTrain", (x, y, 0), turn)
+    mini_ride(s, train)
+    sign(s, train, "Toy train", "#8a63d2", (0, 1.2, 2.5), 1.95, 0.58, 0.38, ("#ff8a2b", "#12b5ae"))
 
-    right = s.group("SetLabyrinth", (2.45, 2.65, 0), -0.72)
-    big_book(s, right, (1.95, 1.65, 0.3), "#2f7fd6", (0, 0, 0), 0.1)
-    big_book(s, right, (1.8, 1.55, 0.26), "#ffb52e", (0.03, 0.02, 0.3), -0.09)
-    mini_maze(s, right, (0, 0, 0.56))
-    sign(s, right, "Labyrinth", "#3a63c8", (0, 0.95, 2.22), 1.75, 0.52, 0.34, ("#4cc38a", "#ff5b4a"))
+    (x, y), turn = around(20)
+    maze = s.group("SetLabyrinth", (x, y, 0), turn)
+    big_book(s, maze, (1.95, 1.65, 0.3), "#2f7fd6", (0, 0, 0), 0.1)
+    big_book(s, maze, (1.8, 1.55, 0.26), "#ffb52e", (0.03, 0.02, 0.3), -0.09)
+    mini_maze(s, maze, (0, 0, 0.56))
+    sign(s, maze, "Labyrinth", "#3a63c8", (0, 0.95, 2.22), 1.75, 0.52, 0.34, ("#4cc38a", "#ff5b4a"))
     st = characters.build_star(s.coll, "ActorStar")
     s.actor(st)
-    st.location, st.scale, st.rotation_euler = (2.45 + 0.35, 2.65 - 0.35, 1.28), (0.42,) * 3, (0, 0, -0.72)
+    st.location, st.scale, st.rotation_euler = (x + 0.05, y - 0.45, 1.28), (0.42,) * 3, (0, 0, turn)
 
-    hint = s.group("SetHint", (0, 2.75, 0))  # a card leaning on a crayon, low enough to see the train over it
+    (x, y), turn = around(62)
+    robots = s.group("SetRobots", (x, y, 0), turn)
+    mini_fort(s, robots)
+    sign(s, robots, "Robot tag", "#0f9d8f", (0, 0.98, 2.22), 1.8, 0.52, 0.34, ("#8a63d2", "#ff8a2b"))
+
+    hint = s.group("SetHint", (0, 2.35, 0))  # a card leaning on a crayon, in the gap between two toys
     lean = (-0.42, 0, 0.03)
     s.put(slab("HintBoard", [rect(1.62, 0.56, 0.09)], 0.05, cardboard(), 0.01, 2), (0, 0.03, 0.27), lean, hint)
     s.put(lettering("HintWords", "Look at a toy,\npress A or tap", 0.2, plastic("hint_ink", "#3b2350", 0.5), 0.03, 0.006, spacing=1.04, line=0.98, inset=0.011), (0, -0.01, 0.285), lean, hint)
@@ -188,12 +202,12 @@ def hub():
     key = studio.light("AREA", "HubKey", 230, "#fff0dc", s.root.matrix_world @ Vector((-2.2, -2.2, 5.6)), s.root.matrix_world @ Vector((0, 3.4, 0.9)), s.coll, size=2.6)
     lit = bpy.data.collections.new("KeyLit")
     key.light_linking.receiver_collection = lit
-    for group in (left, middle, right, hint, *s.actors):
+    for group in (*s.near.values(), *s.actors):
         for ob in kit.descendants(group):
             if ob.type == "MESH":
                 lit.objects.link(ob)
 
-    rings = s.prop("Rings", (-2.9, 6.9, 0), 0.2)
+    rings = s.prop("Rings", (0.1, 7.2, 0), 0.2)
     s.put(rcyl("RingBase", 1.0, 0.24, bpy.data.materials["bedwood"], 0.09, 64), parent=rings)
     s.put(rcyl("RingPole", 0.15, 2.9, bpy.data.materials["bedwood"], 0.1, 32), parent=rings)
     z = 0.24
@@ -203,19 +217,19 @@ def hub():
         z += minor * 1.9
     s.put(ball("RingTop", 0.27, room.toy(5), 40, 20), (0, 0, 2.85), parent=rings)
 
-    b = s.prop("BeachBall", (3.0, 6.9, 1.15), 0.5)
+    b = s.prop("BeachBall", (4.7, 5.6, 1.15), 0.5)
     beach_ball(s, b, 1.15)
 
     blocks = s.prop("Blocks", (5.3, 0.6, 0), -1.3)
     for (x, y, z, yaw, letter, c) in ((-0.62, 0, 0.6, 0.12, "V", 2), (0.68, 0.1, 0.6, -0.1, "R", 0), (0.0, 0.02, 1.8, 0.24, "?", 1)):
         letter_block(s, blocks, (x, y, z), yaw, letter, c)
 
-    glass = [("#4fc3ff", (1.1, 1.8)), ("#ff8a5c", (0.72, 1.45)), ("#8be08f", (-2.3, 1.1)), ("#c58bff", (-1.3, 2.5))]
+    glass = [("#4fc3ff", (1.1, 1.8)), ("#ff8a5c", (0.72, 1.45)), ("#8be08f", (-1.75, 1.75)), ("#c58bff", (-1.0, 2.6))]
     for i, (c, (x, y)) in enumerate(glass):
         rad = 0.15 + 0.03 * (i % 3)
         marble = material("marble_" + c[1:], c, 0.02, transmission=0.85, coat=1.0)
         s.put(ball("Marble", rad, marble, 40, 20), (0, 0, 0), parent=s.prop("MarbleAt", (x, y, rad)))
-    for c, x, y, yaw in (("#8a63d2", -4.4, 1.1, 0.9), ("#ff8a2b", 4.5, 0.9, -0.5), ("#4cc38a", 1.4, -3.2, 0.3)):
+    for c, x, y, yaw in (("#8a63d2", -3.6, -0.6, 0.9), ("#ff8a2b", 3.2, -0.5, -0.5), ("#4cc38a", 1.4, -3.2, 0.3)):
         e = s.prop("CrayonAt", (x, y, 0.15), yaw)
         crayon(s, e, c, 2.2, 0.15, (0, 0, 0), (0, math.pi / 2, 0))
     top = s.prop("Top", (-2.6, -3.6, 0), 0.0)
@@ -244,6 +258,41 @@ def letter_block(s, parent, loc, yaw, letter, c, size=1.2):
         s.put(slab("Edge", [rect(size * 0.8, size * 0.8, 0.12), rect(size * 0.68, size * 0.68, 0.08)], 0.05, tint, 0.014), (0, -size / 2, 0), parent=e)
         s.put(lettering("Letter", letter, size * 0.78, tint, 0.06, 0.014), (0, -size / 2, 0), parent=e)
 
+
+def mini_fort(s, parent):
+    """Robot tag as a tabletop toy: the court of a cardboard fort on a shoebox. In the app a live robot marches in it."""
+    put = lambda ob, loc=(0, 0, 0), rot=(0, 0, 0): s.put(ob, loc, rot, parent)
+    boards = [cardboard(), cardboard("cardboard_pale", "#d9aa70")]
+    put(rbox("ShoeBox", (1.9, 1.6, 0.3), plastic("shoebox", "#ffb52e", 0.6), 0.05, 3), (0, 0, 0.15))
+    put(rbox("ShoeLid", (1.98, 1.68, 0.13), plastic("shoelid", "#ff7c5c", 0.6), 0.05, 3), (0, 0, FORT_TOP - 0.065))
+    put(slab("Court", [rect(1.74, 1.44, 0.1)], 0.02, material("paper_court", "#a9dfa0", 0.9), 0.004, 1), (0, 0, FORT_TOP - 0.008), (-math.pi / 2, 0, 0))
+    wall, thick = 0.66, 0.07
+
+    def panel(wide, loc, turn, board, door=False):
+        """A wall with teeth along its top, and room for a door."""
+        n = max(3, round(wide / 0.17)) // 2 * 2 + 1
+        top = [(wide / 2 - wide * (i + e) / n, wall - (0.11 if i % 2 else 0)) for i in range(n) for e in (0, 1)]
+        foot = [(-wide / 2, 0), (wide / 2, 0)]
+        if door:
+            arch = [(0.2 * math.cos(a), 0.27 + 0.2 * math.sin(a)) for a in [math.pi * (12 - i) / 12 for i in range(13)]]
+            foot = [(-wide / 2, 0), (-0.2, 0), *arch, (0.2, 0), (wide / 2, 0)]
+        put(slab("FortWall", [foot + top], thick, boards[board], 0.008, 2), loc, (0, 0, turn))
+
+    back = 0.62
+    panel(1.5, (0, back, FORT_TOP), 0, 0, True)
+    for side in (-1, 1):
+        panel(1.0, (side * 0.8, back - 0.52, FORT_TOP), math.pi / 2, 1)
+        tint = room.toy(3 if side < 0 else 2, 0.5)
+        put(rcyl("FortTower", 0.17, 0.98, boards[1], 0.012, 40), (side * 0.8, back, FORT_TOP))  # the tube of a kitchen roll
+        put(lathe("FortRoof", [(0, 0), (0.24, 0), (0.25, 0.02), (0.02, 0.36), (0, 0.37)], tint, 40), (side * 0.8, back, FORT_TOP + 0.97))
+        put(torus("FortBand", 0.175, 0.022, plastic("letter_cream", CREAM, 0.35), 40, 8, 1.6), (side * 0.8, back, FORT_TOP + 0.74))
+        put(rbox("FortPost", (0.17, 0.17, 0.5), room.toy(0 if side < 0 else 4, 0.4), 0.025, 3), (side * 0.8, back - 1.08, FORT_TOP + 0.25))
+        put(ball("FortKnob", 0.075, plastic("drum_gold", "#ffc42e", 0.32), 20, 10), (side * 0.8, back - 1.08, FORT_TOP + 0.55))
+        for x in (0.42, 0.62):
+            put(slab("FortStar", [rounded(star(0.075, 0.55), 0.015, 2)], 0.02, plastic("drum_gold" if x > 0.5 else "letter_cream", "#ffc42e" if x > 0.5 else CREAM, 0.35), 0.005, 1), (side * x, back - thick / 2 - 0.008, FORT_TOP + (0.3 if x > 0.5 else 0.44)), (0, side * 0.2, 0))
+
+
+FORT_TOP = 0.36  # where the robot marches
 
 MINI = 0.24  # the size of the hub's train next to the real one
 
