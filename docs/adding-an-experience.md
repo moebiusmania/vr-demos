@@ -130,6 +130,10 @@ Then look at it. Compare with these, which show both eyes as they appear on the 
 | --- | --- |
 | ![Toy train](reference/train.webp) | ![Labyrinth](reference/labyrinth.webp) |
 
+| Robot tag |
+| --- |
+| ![Robot tag](reference/robots.webp) |
+
 The start screen is in [`reference/start-screen.webp`](reference/start-screen.webp).
 
 To take such pictures without a phone, use Playwright with a simulated one. Install it outside the project (`npm i playwright-core` in a temporary folder), start `bun run dev`, and run this from that folder, with `CHROME` set to a Chrome or Chromium program:
