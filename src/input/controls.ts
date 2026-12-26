@@ -10,13 +10,28 @@ export interface Input {
   select: boolean
   /** Pressed this frame: B, the menu button, Escape or Backspace. */
   back: boolean
+  /** For places that tell the buttons apart; each of these sets select as well.
+   *  trigger: the right trigger or shoulder button, or Enter. action: A, or Space. */
+  trigger: boolean
+  action: boolean
+  /** A touch or click that just ended without a drag: up to TAP long, or longer. */
+  tap: 'quick' | 'slow' | null
+  /** s that a finger has rested on the screen, or the viewer's button has been down. */
+  resting: number
 }
 
 const BACK_BUTTONS = [1, 9] // B or circle, and menu
+const TRIGGER_BUTTONS = [5, 7] // right shoulder and right trigger
+const ACTION_BUTTON = 0 // A or cross
+/** s: where a place tells a tap from a hold. */
+export const TAP = 0.35
 const DIRECTIONS = Object.values(DPAD)
 const NO_KEYS: ReadonlySet<string> = new Set()
 const HOLD_MS = 220 // a touch longer than this also counts as holding
 const DRAG_PX = 14 // a touch that moves further than this is looking around, not pressing
+
+const nothing = (): Pick<Input, 'select' | 'back' | 'flick' | 'trigger' | 'action' | 'tap'> =>
+  ({ select: false, back: false, flick: 0, trigger: false, action: false, tap: null })
 
 /** Folds keyboard, gamepad and touch into one per-frame reading. */
 export class Controls {
@@ -24,13 +39,14 @@ export class Controls {
   private readonly held = new Set<number>()
   private touch: { x: number; y: number; at: number; dragged: boolean } | null = null
   /** Presses since the last frame, so that even the shortest one counts. */
-  private pending = { select: false, back: false, flick: 0 }
+  private pending = nothing()
   private leaning = 0
 
   constructor(surface: HTMLElement) {
     window.addEventListener('keydown', e => {
       if (!e.repeat) {
-        if (e.code === 'Enter' || e.code === 'Space') this.pending.select = true
+        if (e.code === 'Enter') this.pending.select = this.pending.trigger = true
+        if (e.code === 'Space') this.pending.select = this.pending.action = true
         if (e.code === 'Escape' || e.code === 'Backspace') this.pending.back = true
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.pending.flick = -1
         if (e.code === 'ArrowRight' || e.code === 'KeyD') this.pending.flick = 1
@@ -52,7 +68,10 @@ export class Controls {
     window.addEventListener('pointerup', e => {
       if (!e.isPrimary) return
       const t = this.touch
-      if (t && !t.dragged) this.pending.select = true // however long: a viewer's button is slow
+      if (t && !t.dragged) {
+        this.pending.select = true // however long: a viewer's button is slow
+        this.pending.tap = performance.now() - t.at <= 1000 * TAP ? 'quick' : 'slow'
+      }
       this.touch = null
     })
     window.addEventListener('pointercancel', () => { this.touch = null })
@@ -63,10 +82,12 @@ export class Controls {
   /** Call once per frame. */
   read(pads: readonly (PadLike | null)[] = navigator.getGamepads?.() ?? []): Input {
     const pad = pads.find(p => p?.connected)
-    let { select, back, flick } = this.pending
-    this.pending = { select: false, back: false, flick: 0 }
+    let { select, back, flick, trigger, action, tap } = this.pending
+    this.pending = nothing()
     pad?.buttons.forEach((button, i) => {
       if (button.pressed && !this.held.has(i)) {
+        if (TRIGGER_BUTTONS.includes(i)) trigger = true
+        if (i === ACTION_BUTTON) action = true
         if (BACK_BUTTONS.includes(i)) back = true
         else if (!DIRECTIONS.includes(i)) select = true
       }
@@ -75,11 +96,12 @@ export class Controls {
     })
 
     const t = this.touch
-    const hold = !!t && !t.dragged && performance.now() - t.at >= HOLD_MS
+    const resting = t && !t.dragged ? (performance.now() - t.at) / 1000 : 0
+    const hold = resting >= HOLD_MS / 1000
     const { strafe } = readMove(NO_KEYS, pads)
     const lean = Math.abs(strafe) > 0.5 ? Math.sign(strafe) : 0
     if (lean && lean !== this.leaning) flick = lean
     this.leaning = lean
-    return { move: readMove(this.keys, pads), hold, flick, select, back }
+    return { move: readMove(this.keys, pads), hold, flick, select, back, trigger, action, tap, resting }
   }
 }

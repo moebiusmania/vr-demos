@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { Controls } from '../src/input/controls'
+import { Controls, TAP } from '../src/input/controls'
 import { Focus } from '../src/input/focus'
 import { readMove, toWorldDelta, type PadLike } from '../src/input/move'
 
@@ -120,5 +120,40 @@ describe('Controls', () => {
     expect(controls.read([]).hold).toBe(false)
     touch('pointerup', 40)
     expect(controls.read([]).select).toBe(false)
+  })
+  test('tells the trigger and A apart, and both still select', () => {
+    for (const [button, wanted] of [[7, { trigger: true, action: false }], [5, { trigger: true, action: false }], [0, { trigger: false, action: true }], [3, { trigger: false, action: false }]] as const) {
+      const { controls } = setup()
+      expect(controls.read(pressing(button))).toMatchObject({ ...wanted, select: true, tap: null })
+      expect(controls.read(pressing(button))).toMatchObject({ trigger: false, action: false, select: false })
+    }
+  })
+  test('so do Enter and Space', () => {
+    const { controls, send } = setup()
+    send('keydown', { code: 'Enter' })
+    expect(controls.read([])).toMatchObject({ trigger: true, action: false, select: true })
+    send('keydown', { code: 'Space' })
+    expect(controls.read([])).toMatchObject({ trigger: false, action: true, select: true })
+    expect(controls.read([])).toMatchObject({ trigger: false, action: false, select: false })
+  })
+  test('tells a tap from a slow press, and a drag is neither', async () => {
+    const { controls, touch } = setup()
+    touch('pointerdown')
+    await Bun.sleep(150)
+    expect(controls.read([]).resting).toBeGreaterThan(0.14)
+    touch('pointerup')
+    expect(controls.read([])).toMatchObject({ tap: 'quick', trigger: false, action: false, resting: 0 })
+    expect(controls.read([]).tap).toBe(null)
+
+    touch('pointerdown')
+    await Bun.sleep(1000 * TAP + 50)
+    expect(controls.read([]).resting).toBeGreaterThan(TAP)
+    touch('pointerup')
+    expect(controls.read([]).tap).toBe('slow')
+
+    touch('pointerdown'); touch('pointermove', 40)
+    expect(controls.read([]).resting).toBe(0)
+    touch('pointerup', 40)
+    expect(controls.read([]).tap).toBe(null)
   })
 })

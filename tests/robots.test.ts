@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { Vector3 } from 'three'
+import { TAP, type Input } from '../src/input/controls'
 import { mulberry32 } from '../src/maze/rng'
 import { aim, RANGE, type Target } from '../src/robots/aim'
 import { Body, JUMP_HEIGHT, JUMP_TIME, RADIUS } from '../src/robots/body'
 import { castRobots, COLOURS, KINDS, Round } from '../src/robots/round'
 import { CLEAR, Wanderer, ZONES } from '../src/robots/wander'
 import { blockAt, dartBoxes, groundAt, LEVEL, solidWalls, type Box } from '../src/robots/level'
+import { wish, type Here } from '../src/robots/wish'
 
 const contains = (b: Box, x: number, y: number, z: number) => x > b.x1 && x < b.x2 && y > b.y1 && y < b.y2 && z > b.z1 && z < b.z2
 
@@ -383,5 +385,56 @@ describe('aiming', () => {
     expect(found.distance).toBeGreaterThan(middle - small.radius - 0.1)
     expect(aim(eye, level, boxes, [robot(2, -9, 0.6)], true).robot).toBe(-1) // too far to the side
     expect(aim(eye, new Vector3(1, 0, 0), boxes, [robot(5, -4, 0.6)], true).robot).toBe(-1) // behind the wall
+  })
+})
+
+describe('what a press means', () => {
+  const idle: Input = { move: { strafe: 0, forward: 0 }, hold: false, flick: 0, select: false, back: false, trigger: false, action: false, tap: null, resting: 0 }
+  const nothing: Here = { robot: false, home: false, usable: false, strolled: false }
+  const done = (input: Partial<Input>, here: Partial<Here> = {}) => {
+    const { walk, ...rest } = wish({ ...idle, ...input }, { ...nothing, ...here })
+    return Object.entries(rest).filter(([, on]) => on).map(([name]) => name).join()
+  }
+
+  test('B goes home, the trigger always shoots', () => {
+    expect(done({ back: true }, { robot: true })).toBe('home')
+    expect(done({ trigger: true })).toBe('shoot')
+    expect(done({ trigger: true }, { home: true, usable: true })).toBe('shoot')
+  })
+  test('A goes home, uses, or jumps, in that order', () => {
+    expect(done({ action: true }, { home: true, usable: true, robot: true })).toBe('home')
+    expect(done({ action: true }, { usable: true, robot: true })).toBe('use')
+    expect(done({ action: true }, { robot: true })).toBe('jump')
+  })
+  test('a tap shoots a robot at your feet before it takes you home', () => {
+    expect(done({ tap: 'quick' }, { robot: true, home: true, usable: true })).toBe('shoot')
+    expect(done({ tap: 'quick' }, { home: true, usable: true })).toBe('home')
+    expect(done({ tap: 'quick' }, { usable: true })).toBe('use')
+    expect(done({ tap: 'quick' })).toBe('shoot')
+  })
+  test('a slow press only takes you home, and not at the end of a walk', () => {
+    expect(done({ tap: 'slow' }, { home: true })).toBe('home')
+    expect(done({ tap: 'slow' }, { home: true, robot: true })).toBe('')
+    expect(done({ tap: 'slow' }, { home: true, strolled: true })).toBe('')
+    expect(done({ tap: 'slow' }, { usable: true })).toBe('')
+  })
+  test('does one thing at a time, whatever is around', () => {
+    const flags = [false, true]
+    for (const robot of flags) for (const home of flags) for (const usable of flags) for (const strolled of flags) {
+      for (const press of [{ trigger: true }, { action: true }, { tap: 'quick' }, { tap: 'slow' }, { back: true }] as const) {
+        expect(done(press, { robot, home, usable, strolled }).split(',').length).toBe(1)
+      }
+    }
+  })
+  test('nothing pressed, nothing done', () => {
+    expect(done({}, { robot: true, home: true, usable: true })).toBe('')
+  })
+  test('walks with the stick, and ahead while a finger rests', () => {
+    const walk = (input: Partial<Input>, here: Partial<Here> = {}) => wish({ ...idle, ...input }, { ...nothing, ...here }).walk
+    const move = { strafe: 0.5, forward: -0.5 }
+    expect(walk({ move })).toEqual(move)
+    expect(walk({ resting: TAP - 0.01 })).toEqual({ strafe: 0, forward: 0 })
+    expect(walk({ resting: TAP + 0.01 })).toEqual({ strafe: 0, forward: 1 })
+    expect(walk({ resting: 2 }, { home: true })).toEqual({ strafe: 0, forward: 0 })
   })
 })

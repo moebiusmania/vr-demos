@@ -107,7 +107,7 @@ export class Director {
     camera.getWorldPosition(this.eye)
     camera.getWorldDirection(this.gaze)
     this.sound.update(camera.matrixWorldInverse)
-    const next = this.stage?.update({ dt: Math.min(dt, 0.25), time: this.clock, input: this.busy ? { ...input, select: false, back: false } : input, eye: this.eye, gaze: this.gaze })
+    const next = this.stage?.update({ dt: Math.min(dt, 0.25), time: this.clock, input: this.busy ? { ...input, select: false, back: false, trigger: false, action: false, tap: null } : input, eye: this.eye, gaze: this.gaze })
     const aim = this.stage?.reticle
     this.reticle.update(dt, this.eye, this.gaze, !!aim, !!aim?.onTarget, aim?.distance ?? 3)
     if (next && !this.busy) {

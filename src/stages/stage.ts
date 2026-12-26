@@ -16,6 +16,8 @@ export interface World {
   blink(change: () => void): void
   /** Everything played through it ends when the place is left. */
   sound: Air
+  /** False when motion access was refused: a dragging finger turns the view, but only left and right. */
+  tracking: boolean
 }
 
 export interface Frame {

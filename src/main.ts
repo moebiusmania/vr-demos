@@ -61,6 +61,7 @@ function enter(tracking: boolean): void {
     camera: scene.camera as unknown as PerspectiveCamera,
     rig: rig.object3D,
     sound,
+    tracking,
   }, head.object3D, installStereo(renderer), DEMOS[new URLSearchParams(location.search).get('demo') ?? ''] ?? 'hub')
   director.begin()
   byId('launch').remove()
