@@ -17,6 +17,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 import characters
+import fort
 import kit
 import labyrinth
 import ride
@@ -158,11 +159,12 @@ def proxies(place_name):
     export(os.path.join(WORLD, place_name + ".glb"), obs, export_normals=False, export_materials="NONE", export_extras=True)
 
 
-MOVING = ("Eye", "Pupil", "Lid", "Arm", "Key", "Wheel", "Winder")
+MOVING = ("Eye", "Pupil", "Lid", "Arm", "Key", "Wheel", "Winder", "Head", "Step", "Push")
 
 
-def fuse(root):
-    """Join a character's meshes per moving part, so it costs few draw calls, and bake occlusion."""
+def fuse(root, trim=()):
+    """Join a character's meshes per moving part, so it costs few draw calls, and bake occlusion.
+    trim: materials that become one, robot_trim, with their colour in the vertices."""
     bpy.context.view_layer.update()
     owners = {}
 
@@ -212,6 +214,22 @@ def fuse(root):
     parts = [o for o in kit.descendants(root) if o.type == "MESH"]
     for ob in parts:
         labyrinth.tint(ob, "#ffffff")
+        for i, m in enumerate(ob.data.materials):
+            if m.name in trim:
+                color, corners = tuple(kit.Nodes(m).bsdf.inputs["Base Color"].default_value), ob.data.color_attributes["Color"].data
+                for p in ob.data.polygons:
+                    if p.material_index == i:
+                        for c in p.loop_indices:
+                            corners[c].color = color
+        if any(m.name in trim for m in ob.data.materials):
+            shared = kit.material("robot_trim", "#ffffff", 0.3)
+            slots = [shared if m.name in trim else m for m in ob.data.materials]
+            unique = list(dict.fromkeys(slots))
+            faces = [unique.index(slots[p.material_index]) for p in ob.data.polygons]
+            ob.data.materials.clear()
+            for m in unique:
+                ob.data.materials.append(m)
+            ob.data.polygons.foreach_set("material_index", faces)
     for ob in parts:
         if not ob.name.startswith(("Pupil", "Lid")):
             labyrinth.occlude(ob, [p for p in parts if p is not ob and not p.name.startswith("Lid")], rays=32, reach=0.5, floor=False, strength=0.8)
@@ -237,8 +255,19 @@ def models():
     obs = []
     for make in (characters.build_cube, characters.build_star, characters.build_home, characters.build_engine, characters.build_wagon):
         obs += fuse(make())
+    for make in (characters.build_robot_box, characters.build_robot_drum, characters.build_robot_egg):
+        obs += fuse(make(), trim=("home_cream", "robot_ink", "eye_white", "eye_ink"))
     plain({"home_wood": "#d9a05c", "train_wood": "#e6b478"})
     export(os.path.join(WORLD, "characters.glb"), obs, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
+
+
+def fort_toys():
+    kit.reset()
+    obs = [*fuse(fort.build_blaster()), *fuse(fort.build_button())]
+    dart = fort.build_dart()
+    print("Dart tris", sum(len(p.vertices) - 2 for p in dart.data.polygons))
+    plain({"train_wood": "#e6b478"})
+    export(os.path.join(WORLD, "robots.glb"), [*obs, dart], export_vertex_color="ACTIVE", export_all_vertex_colors=False)
 
 
 def kit_models():
@@ -379,7 +408,7 @@ def icon():
 
 
 TASKS = {
-    "models": models, "kit": kit_models, "mat": mat_texture, "train": ride_world, "train-track": ride_track, "title": title, "card": card, "icon": icon,
+    "models": models, "robots-toys": fort_toys, "kit": kit_models, "mat": mat_texture, "train": ride_world, "train-track": ride_track, "title": title, "card": card, "icon": icon,
     "hero-portrait": lambda: hero(True), "hero-landscape": lambda: hero(False),
     "hub-proxies": lambda: proxies("hub"), "cube-proxies": lambda: proxies("cube"),
     **{f"{p}-{w}": (lambda p=p, w=w: render_place(p, w)) for p, ws in (("hub", ("room", "set", "env")), ("cube", ("room", "set", "env")), ("labyrinth", ("room", "env")), ("train", ("env",))) for w in ws},

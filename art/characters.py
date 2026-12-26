@@ -1,6 +1,7 @@
-"""The cast: Cube, a wind-up shape sorter; the star that fell out of it; and the wooden train.
+"""The cast: Cube, a wind-up shape sorter; the star that fell out of it; the wooden train; and
+the wind-up robots of the fort.
 
-Both are built facing -Y (toward the viewer), standing on z=0, about 1 m tall. Parts that
+All but the train are built facing -Y (toward the viewer), standing on z=0, about 1 m tall. Parts that
 move at runtime are separate named objects, so the web app can find them in the GLB.
 """
 import math
@@ -262,6 +263,145 @@ def build_wagon(coll=None, name="Wagon"):
     put(tube("Bar", bar, 0.045, coral, res=4))
     put(tube("Hook", [(0, -1.2, 0.4), (0, -1.62, 0.4)], 0.05, material("brass", "#ffbe4d", 0.24, metal=1.0), res=3, smooth=False))
     wheels(root, coll)
+    return root
+
+
+# ---------------------------------------------------------------- robots
+
+def robot(name, coll, neck):
+    """What the three robots share. They are 1 m tall and at most 0.29 m from their middle, arms and
+    key included. Children: Head (nods about X), ArmL/R, StepL/R (legs, which swing about X), LidL/R
+    (as the cube's) and Key (turns about Y). The app paints robot_paint in each robot's own colour."""
+    root = empty(name, coll=coll)
+    head = empty("Head", (0, 0, neck), parent=root, coll=coll)
+    return root, head, plastic("robot_paint", CORAL), plastic("home_cream", CREAM), material("robot_ink", INK, 0.45)
+
+
+def wire(name, points, radius, mat):
+    """A bent wire with few faces: these robots come in tens."""
+    ob = tube(name, points, radius, mat, res=1)
+    ob.data.resolution_u = 4
+    return ob
+
+
+def front(ob, back):
+    """Drop what is behind y = back, inside the head."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y > back], context="VERTS")
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
+
+def robot_eye(head, coll, paint, tag, loc, r, look=0.0):
+    """A round eye in a tin ring, with a lid that comes down over it."""
+    white, ink = material("eye_white", "#fffaf2", 0.12, coat=0.6, sss=0.1), material("eye_ink", "#150c18", 0.06, coat=1.0)
+    x, y, z = loc
+    place(front(ball("White", r, white, 18, 12, (1, 0.55, 1)), 0.2 * r), loc, parent=head, coll=coll)
+    place(front(ball("Ink", r * 0.56, ink, 16, 8, (1, 0.35, 1.08)), 0.1 * r), (x + look, y - r * 0.44, z), parent=head, coll=coll)
+    place(ball("Glint", r * 0.17, white, 8, 6, (1, 0.5, 1)), (x + look + r * 0.2, y - r * 0.62, z + r * 0.24), parent=head, coll=coll)
+    place(torus("Socket", r * 1.06, r * 0.16, paint, 20, 5), loc, (math.pi / 2, 0, 0), head, coll)
+    place(rcyl("Cup", r * 1.12, 0.1, paint, 0.004, 16, 1), loc, (-math.pi / 2, 0, 0), head, coll)  # joins it to a round head
+    cap = ball("Lid" + tag, r * 1.1, paint, 18, 12, (1, 0.72, 1))
+    bm = bmesh.new()
+    bm.from_mesh(cap.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.004], context="VERTS")
+    bm.to_mesh(cap.data)
+    bm.free()
+    place(cap, loc, (-1.35, 0, 0), head, coll)  # open: tucked away inside the head
+
+
+def robot_limbs(root, coll, paint, trim, ink, shoulder, hip, foot):
+    """Short arms with mittens, and legs with big feet. shoulder, hip: (x, z). foot: its size."""
+    for s, tag in ((-1, "L"), (1, "R")):
+        arm = empty("Arm" + tag, (s * shoulder[0], 0, shoulder[1]), parent=root, coll=coll)
+        place(wire("Sleeve", [(0, 0, 0), (s * 0.03, -0.01, -0.07), (s * 0.028, -0.03, -0.145)], 0.021, ink), parent=arm, coll=coll)
+        place(ball("Shoulder", 0.036, trim, 12, 7), parent=arm, coll=coll)
+        place(ball("Mitten", 0.043, paint, 12, 8, (0.9, 1, 1.05)), (s * 0.026, -0.035, -0.175), parent=arm, coll=coll)
+        place(ball("Thumb", 0.018, paint, 8, 5), (s * 0.0, -0.068, -0.16), parent=arm, coll=coll)
+        leg = empty("Step" + tag, (s * hip[0], 0, hip[1]), parent=root, coll=coll)
+        place(rcyl("Shin", 0.032, hip[1] - 0.03, ink, 0.008, 12, 1), (0, 0, 0.03 - hip[1]), parent=leg, coll=coll)
+        place(kit.rbox("Foot", foot, paint, 0.035, 2), (0, -0.035, foot[2] / 2 - hip[1]), parent=leg, coll=coll)
+
+
+def robot_key(root, coll, y, z):
+    brass = material("brass", "#ffbe4d", 0.24, metal=1.0)
+    key = empty("Key", (0, y, z), parent=root, coll=coll)
+    place(rcyl("Shaft", 0.014, 0.07, brass, 0.004, 8, 1), (0, 0, 0), (-math.pi / 2, 0, 0), key, coll)
+    for s in (-1, 1):
+        wing = place(torus("Wing", 0.042, 0.014, brass, 16, 5), (s * 0.048, 0.082, 0), (math.pi / 2, 0, 0), key, coll)
+        wing.scale = (1.15, 1, 1)
+
+
+def build_robot_box(coll=None, name="RobotBox"):
+    """Two tins, one on the other, with a lamp on top and a row of buttons."""
+    root, head, paint, trim, ink = robot(name, coll, 0.58)
+    body = lambda ob, loc=(0, 0, 0), rot=(0, 0, 0): place(ob, loc, rot, root, coll)
+    top = lambda ob, loc=(0, 0, 0), rot=(0, 0, 0): place(ob, loc, rot, head, coll)
+    body(kit.rbox("Belly", (0.4, 0.29, 0.35), paint, 0.06, 3), (0, 0, 0.385))
+    body(slab("Plate", [kit.rect(0.27, 0.2, 0.04)], 0.02, trim, 0.007, 1), (0, -0.147, 0.385))
+    for i, x in enumerate((-0.075, 0.0, 0.075)):
+        body(rcyl("Knob", 0.024, 0.02, paint if i % 2 else ink, 0.007, 14, 1), (x, -0.155, 0.425), (math.pi / 2, 0, 0))
+    body(slab("Grille", [kit.rect(0.2, 0.034, 0.016)], 0.02, ink, 0.005, 1), (0, -0.152, 0.345))
+    body(rcyl("Neck", 0.07, 0.06, ink, 0.01, 18, 1), (0, 0, 0.545))
+    top(kit.rbox("Skull", (0.4, 0.28, 0.3), paint, 0.07, 3), (0, 0, 0.17))
+    for s in (-1, 1):
+        top(rcyl("Ear", 0.05, 0.035, trim, 0.012, 18, 1), (s * 0.195, 0, 0.17), (0, s * math.pi / 2, 0))
+    top(wire("Smile", [(-0.055, 0, 0.012), (0, -0.004, -0.012), (0.055, 0, 0.012)], 0.0105, ink), (0, -0.142, 0.062))
+    top(rcyl("Stalk", 0.014, 0.06, ink, 0.004, 8, 1), (0, 0, 0.31))
+    top(ball("Lamp", 0.036, trim, 14, 9), (0, 0, 0.386))
+    for s, tag in ((-1, "L"), (1, "R")):
+        robot_eye(head, coll, paint, tag, (s * 0.086, -0.142, 0.19), 0.066, -s * 0.012)
+    robot_limbs(root, coll, paint, trim, ink, (0.205, 0.5), (0.095, 0.24), (0.15, 0.22, 0.09))
+    robot_key(root, coll, 0.14, 0.42)
+    return root
+
+
+def build_robot_drum(coll=None, name="RobotDrum"):
+    """A round tin with a dome for a head and a rubber bumper."""
+    root, head, paint, trim, ink = robot(name, coll, 0.62)
+    body = lambda ob, loc=(0, 0, 0), rot=(0, 0, 0): place(ob, loc, rot, root, coll)
+    top = lambda ob, loc=(0, 0, 0), rot=(0, 0, 0): place(ob, loc, rot, head, coll)
+    body(rcyl("Belly", 0.2, 0.4, paint, 0.04, 28, 2), (0, 0, 0.2))
+    for z in (0.245, 0.555):
+        body(torus("Bumper", 0.2, 0.024, trim, 26, 6), (0, 0, z))
+    for a in range(-1, 2):  # three portholes round the front
+        turn = a * 0.62
+        body(rcyl("Port", 0.036, 0.02, ink, 0.007, 14, 1), (0.194 * math.sin(turn), -0.194 * math.cos(turn), 0.4), (math.pi / 2, 0, turn))
+        body(torus("PortRim", 0.038, 0.009, trim, 14, 4), (0.207 * math.sin(turn), -0.207 * math.cos(turn), 0.4), (math.pi / 2, 0, turn))
+    dome = [(0, 0), (0.19, 0), (0.2, 0.012)] + [(0.2 * math.cos(a), 0.05 + 0.25 * math.sin(a)) for a in [math.pi / 2 * i / 8 for i in range(8)]] + [(0, 0.3)]
+    top(lathe("Dome", dome, paint, 28))
+    top(wire("Smile", [(-0.05, 0.006, 0.01), (0, 0, -0.01), (0.05, 0.006, 0.01)], 0.0105, ink), (0, -0.205, 0.045))
+    top(tube("Spring", [(0.028 * math.cos(t), 0.028 * math.sin(t), 0.005 * t) for t in [0.8 * i for i in range(11)]], 0.007, ink, res=0, smooth=False), (0, 0, 0.295))
+    top(ball("Bobble", 0.034, trim, 14, 9), (0, 0, 0.346))
+    for s, tag in ((-1, "L"), (1, "R")):
+        robot_eye(head, coll, paint, tag, (s * 0.08, -0.168, 0.145), 0.062, -s * 0.01)
+    robot_limbs(root, coll, paint, trim, ink, (0.213, 0.5), (0.095, 0.23), (0.15, 0.22, 0.09))
+    robot_key(root, coll, 0.19, 0.4)
+    return root
+
+
+def build_robot_egg(coll=None, name="RobotEgg"):
+    """An egg cut in two: the upper half is the head, with one big eye."""
+    root, head, paint, trim, ink = robot(name, coll, 0.53)
+    body = lambda ob, loc=(0, 0, 0), rot=(0, 0, 0): place(ob, loc, rot, root, coll)
+    top = lambda ob, loc=(0, 0, 0), rot=(0, 0, 0): place(ob, loc, rot, head, coll)
+    n = 8
+    low = [(0, 0.16)] + [(0.235 * math.sin(a), 0.5 - 0.34 * math.cos(a)) for a in [math.pi / 2 * i / n for i in range(1, n + 1)]] + [(0.2, 0.515), (0, 0.515)]
+    high = [(0, 0), (0.2, 0), (0.235, 0.015)] + [(0.235 * math.cos(a), 0.015 + 0.37 * math.sin(a)) for a in [math.pi / 2 * i / n for i in range(1, n)]] + [(0, 0.385)]
+    body(lathe("Belly", low, paint, 28))
+    body(rcyl("Waist", 0.19, 0.03, ink, 0.005, 24, 1), (0, 0, 0.508))
+    body(torus("Belt", 0.232, 0.02, trim, 28, 7), (0, 0, 0.49))
+    body(slab("Heart", [rounded(star(0.062, 0.55), 0.016, 2)], 0.02, trim, 0.005, 1), (0, -0.213, 0.375), (0.42, 0, 0))
+    top(lathe("Shell", high, paint, 28))
+    top(wire("Smile", [(-0.045, 0.004, 0.01), (0, 0, -0.01), (0.045, 0.004, 0.01)], 0.0105, ink), (0, -0.238, 0.045))
+    robot_eye(head, coll, paint, "L", (0, -0.176, 0.182), 0.092)
+    for s in (-1, 1):  # two little horns, like an old alarm clock
+        top(wire("Horn", [(s * 0.07, 0, 0.33), (s * 0.095, 0, 0.385), (s * 0.13, 0, 0.415)], 0.012, ink))
+        top(ball("HornTip", 0.027, trim, 12, 7), (s * 0.135, 0, 0.42))
+    robot_limbs(root, coll, paint, trim, ink, (0.225, 0.47), (0.09, 0.25), (0.15, 0.22, 0.09))
+    robot_key(root, coll, 0.2, 0.38)
     return root
 
 
