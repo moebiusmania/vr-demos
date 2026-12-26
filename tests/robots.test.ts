@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { mulberry32 } from '../src/maze/rng'
+import { Body, JUMP_HEIGHT, JUMP_TIME, RADIUS } from '../src/robots/body'
 import { blockAt, dartBoxes, groundAt, LEVEL, solidWalls, type Box } from '../src/robots/level'
 
 const contains = (b: Box, x: number, y: number, z: number) => x > b.x1 && x < b.x2 && y > b.y1 && y < b.y2 && z > b.z1 && z < b.z2
@@ -57,5 +59,121 @@ describe('the fort', () => {
       expect(dartBoxes(true).some(box => contains(box, x, 0.2, z))).toBe(true)
     }
     expect(blockAt(0, -4)).toBe(null)
+  })
+})
+
+describe('the visitor', () => {
+  const shut = solidWalls(false)
+  const at = (x: number, z: number) => new Body(x, z)
+  /** Walk for so many seconds; returns the highest point of the way. */
+  function walk(body: Body, vx: number, vz: number, seconds: number, dt = 1 / 60, others: { x: number; z: number; radius: number }[] = []): number {
+    let top = body.y
+    for (let t = 0; t < seconds - 1e-9; t += dt) {
+      body.step({ x: vx * dt, z: vz * dt }, dt, shut, others)
+      top = Math.max(top, body.y)
+    }
+    return top
+  }
+
+  for (const rate of [30, 60, 120]) {
+    test(`jumps half a metre in 0.6 s at ${rate} frames a second`, () => {
+      const body = at(0, -4)
+      expect(body.jump()).toBe(true)
+      let top = 0, frames = 0
+      do {
+        body.step({ x: 0, z: 0 }, 1 / rate, shut, [])
+        top = Math.max(top, body.y)
+        frames++
+        if (!body.onGround) expect(body.jump()).toBe(false) // not again in the air
+      } while (!body.onGround && frames < 1000)
+      expect(Math.abs(top - JUMP_HEIGHT)).toBeLessThan(0.02)
+      expect(Math.abs(frames / rate - JUMP_TIME)).toBeLessThanOrEqual(1 / rate + 1e-6)
+      expect(body.y).toBe(0)
+    })
+  }
+  test('says when it lands, once', () => {
+    const body = at(0, -4)
+    body.jump()
+    let landings = 0
+    for (let i = 0; i < 120; i++) if (body.step({ x: 0, z: 0 }, 1 / 60, shut, []).landed) landings++
+    expect(landings).toBe(1)
+  })
+  test('glides down the steps from the start, and up again', () => {
+    const body = at(0, 1.2)
+    expect(body.y).toBe(0.45)
+    let last = body.y
+    for (let i = 0; i < 150; i++) {
+      body.step({ x: 0, z: -2 / 60 }, 1 / 60, shut, [])
+      expect(body.onGround).toBe(true)
+      expect(Math.abs(body.y - last)).toBeLessThan(0.02)
+      last = body.y
+    }
+    expect(body.y).toBe(0)
+    walk(body, 0, 2, 2.5)
+    expect(body.y).toBe(0.45)
+  })
+  test('needs a jump or the steps to get out of the sunken middle', () => {
+    const body = at(-2, -18)
+    expect(body.y).toBe(-0.45)
+    walk(body, 0, 2, 3)
+    expect(body.z).toBeLessThan(-16)
+    expect(body.y).toBe(-0.45)
+    body.jump()
+    walk(body, 0, 2, 0.6)
+    expect(body.z).toBeGreaterThan(-16)
+    expect(body.y).toBeCloseTo(0)
+
+    const climber = at(-4, -18)
+    walk(climber, 0, 2, 2)
+    expect(climber.z).toBeGreaterThan(-16)
+    expect(climber.y).toBe(0)
+  })
+  test('falls into the sunken middle without a sudden drop', () => {
+    const body = at(-2, -15.5)
+    let last = body.y
+    for (let i = 0; i < 60; i++) {
+      body.step({ x: 0, z: -2 / 60 }, 1 / 60, shut, [])
+      expect(last - body.y).toBeLessThan(0.07)
+      last = body.y
+    }
+    expect(body.y).toBe(-0.45)
+  })
+  test('jumps on a block, and steps off it', () => {
+    const { x1, x2, z2 } = LEVEL.blocks[0]
+    const body = at((x1 + x2) / 2, z2 + 0.5)
+    walk(body, 0, -2, 1)
+    expect(body.z).toBeGreaterThan(z2 - 0.01) // too high to walk onto
+    body.jump()
+    walk(body, 0, -1, 0.7)
+    expect(body.y).toBe(0.4)
+    walk(body, -1, 0, 1.2)
+    expect(body.y).toBe(0)
+  })
+  test('stays inside the fort, whatever the frame rate', () => {
+    const random = mulberry32(5)
+    const floors = LEVEL.floors.filter(f => f.name !== 'last')
+    for (const from of [[0, 1], [0, -8], [-4, -18.5], [2, -20]]) {
+      const body = at(from[0], from[1])
+      for (let i = 0; i < 2000; i++) {
+        const dt = random() < 0.3 ? 0.25 : random() * 0.05, way = random() * 2 * Math.PI
+        if (random() < 0.2) body.jump()
+        body.step({ x: 2 * dt * Math.cos(way), z: 2 * dt * Math.sin(way) }, dt, shut, [])
+        expect(floors.some(f => body.x > f.x1 && body.x < f.x2 && body.z > f.z1 && body.z < f.z2)).toBe(true)
+        expect(body.y).toBeGreaterThan(groundAt(body.x, body.z) - 0.2 - 1e-9)
+      }
+    }
+    const fast = at(0, -4)
+    for (let i = 0; i < 40; i++) fast.step({ x: 0.5, z: 0 }, 0.25, shut, [])
+    expect(fast.x).toBeLessThan(2 - 0.1 - RADIUS + 1e-6)
+    expect(fast.x).toBeGreaterThan(2 - 0.1 - RADIUS - 0.11)
+  })
+  test('cannot walk through a robot, but can always walk away from one', () => {
+    const robot = { x: 0, z: -6, radius: 0.4 }
+    const body = at(0, -4.5)
+    walk(body, 0, -2, 2, 1 / 60, [robot])
+    expect(body.z).toBeGreaterThan(-6 + 0.4 + RADIUS - 0.01)
+    const touched = at(0, -5.5) // already closer than it could have walked
+    walk(touched, 0, 2, 0.5, 1 / 60, [robot])
+    expect(touched.z).toBeGreaterThan(-4.6)
   })
 })
