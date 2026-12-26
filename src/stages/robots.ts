@@ -5,7 +5,7 @@ import { moveWithCollision } from '../maze/collision'
 import type { Vec2 } from '../maze/generate'
 import { aim, RANGE, touches, type Target } from '../robots/aim'
 import { Body } from '../robots/body'
-import { blockAt, dartBoxes, groundAt, LEVEL, SHUTTER, solidWalls, THICKNESS, type Box } from '../robots/level'
+import { blockAt, dartBoxes, groundAt, LEVEL, RAISED, SHUTTER, shutter, solidWalls, THICKNESS, type Box } from '../robots/level'
 import { Round } from '../robots/round'
 import { wish } from '../robots/wish'
 import { robotsSound, type Heard } from '../sound/places'
@@ -31,8 +31,6 @@ const SAT = 0.82 // height of a robot that sits, as a share of its height
 const SUN = new Vector3(-1, 0.36, -0.05).normalize()
 const WINDOW = new Vector3(-75, 24, -14) // where the birds are
 const DULL = new Color('#a8937a'), GOLD = new Color('#ffab00')
-
-const UP = new Vector3(0, 1, 0)
 
 const { button: BUTTON } = LEVEL
 const BUTTON_BOX: Box = { x1: BUTTON.x, x2: BUTTON.x + 0.25, y1: BUTTON.y - 0.5, y2: BUTTON.y + 0.5, z1: BUTTON.z - 0.5, z2: BUTTON.z + 0.5 }
@@ -101,7 +99,7 @@ export async function robots(world: World): Promise<Stage> {
 
   let game = first
   let body = new Body(LEVEL.start.x, LEVEL.start.z)
-  let walls = solidWalls(false), boxes = dartBoxes(false)
+  let walls = solidWalls(false), boxes = dartBoxes()
   let sliding = false // the door is on its way up, or has arrived
   let lift = 0 // 0 shut, 1 open
   let strolled = false
@@ -124,7 +122,7 @@ export async function robots(world: World): Promise<Stage> {
     settle()
     world.faceYaw(0)
     walls = solidWalls(false)
-    boxes = dartBoxes(false)
+    boxes = dartBoxes()
     sliding = strolled = false
     lift = fuss = pressed = shine = ending = 0
     next = null
@@ -135,11 +133,11 @@ export async function robots(world: World): Promise<Stage> {
   const noise = robotsSound(world.sound, WINDOW)
   home.onAim = () => world.sound.play('tick', { level: 0.5 })
 
-  const ray = new Raycaster(), muzzle = new Vector3(), beside = new Vector3(), eyes = new Vector3(), view = new Quaternion()
+  const ray = new Raycaster(), muzzle = new Vector3(), eyes = new Vector3(), view = new Quaternion()
 
-  /** Where on robot i a dart ends that is shot at this point, seen from the robot. The rules know
-   *  robots as cylinders; the dart has to stick to what you see. */
-  function mark(i: number, eye: Vector3, at: Vector3): Vector3 {
+  /** Which part of robot i a dart hits that is shot at this point, and where, seen from that part. The
+   *  rules know robots as cylinders; the dart has to stick to what you see, also when it nods off. */
+  function mark(i: number, eye: Vector3, at: Vector3): { part: Object3D; spot: Vector3 } {
     const { body: shape } = game.toys[i], target = game.targets[i]
     shape.updateWorldMatrix(true, true)
     ray.set(eye, muzzle.copy(at).sub(eye).normalize())
@@ -148,7 +146,9 @@ export async function robots(world: World): Promise<Stage> {
       ray.set(eye, muzzle.set(target.x, target.y + 0.45 * target.height, target.z).sub(eye).normalize())
       hit = ray.intersectObject(shape, true)[0]
     }
-    return shape.worldToLocal((hit?.point ?? at).clone())
+    let part = hit?.object ?? shape
+    while (part !== shape && part.parent !== shape) part = part.parent! // the head rather than an eyelid
+    return { part, spot: part.worldToLocal((hit?.point ?? at).clone()) }
   }
 
   function shoot(eye: Vector3, gaze: Vector3, robot: number, distance: number): void {
@@ -160,8 +160,8 @@ export async function robots(world: World): Promise<Stage> {
     if (robot >= 0) {
       const { round, toys, targets } = game, toy = toys[robot], target = targets[robot]
       if (!world.tracking) at.set(target.x, target.y + 0.5 * target.height, target.z)
-      const local = mark(robot, eye, at), now = new Vector3()
-      darts.fire(from, () => toy.body.localToWorld(now.copy(local)), toy.body, () => {
+      const { part, spot } = mark(robot, eye, at), now = new Vector3()
+      darts.fire(from, () => part.localToWorld(now.copy(spot)), part, () => {
         noise.stick(now)
         if (!round.sleep(robot)) return
         toy.asleep = true
@@ -169,7 +169,7 @@ export async function robots(world: World): Promise<Stage> {
         if (!round.awake) noise.ready()
       })
     } else {
-      const holder = lift < DOOR_FREE && touches(eye, gaze, SHUTTER, distance + 0.01, false) ? door : root
+      const holder = touches(eye, gaze, shutter(door.position.y), distance + 0.01, false) ? door : root
       darts.fire(from, () => at, holder, () => noise.stick(at))
     }
   }
@@ -220,11 +220,9 @@ export async function robots(world: World): Promise<Stage> {
       if (sliding && lift < 1) {
         const before = lift
         lift = Math.min(1, lift + dt / DOOR_TIME)
-        door.position.y = (LEVEL.door.height - 0.12) * lift ** 2 * (3 - 2 * lift)
-        if (before < DOOR_FREE && lift >= DOOR_FREE) {
-          walls = solidWalls(true)
-          boxes = dartBoxes(true)
-        }
+        door.position.y = RAISED * lift ** 2 * (3 - 2 * lift)
+        boxes = dartBoxes(door.position.y)
+        if (before < DOOR_FREE && lift >= DOOR_FREE) walls = solidWalls(true)
       }
 
       fuss = Math.max(0, fuss - dt)
@@ -271,10 +269,8 @@ export async function robots(world: World): Promise<Stage> {
       }
       home.update(dt, eye, gaze, lookingDown)
 
-      // Free room where the blaster is, which is not quite where you look.
-      beside.crossVectors(gaze, UP).normalize().multiplyScalar(0.25).addScaledVector(gaze, 0.9).normalize()
-      const ahead = Math.min(seen.distance, aim(eyes, beside, boxes, targets, false).distance)
-      blaster.update(dt, eyes, camera.getWorldQuaternion(view), ahead, walked, home.aimed)
+      const free = (way: Vector3) => aim(eyes, way, boxes, targets, false).distance
+      blaster.update(dt, eyes, camera.getWorldQuaternion(view), free, walked, home.aimed)
       root.updateMatrixWorld()
       darts.update(dt)
 

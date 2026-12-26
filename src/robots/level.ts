@@ -18,7 +18,7 @@ interface Level {
   door: { x: number; z1: number; z2: number; height: number }
   button: { x: number; y: number; z: number }
   sign: { x: number; y: number; z: number }
-  /** Where the picture of the far room was taken from. */
+  /** Where the light of the room was taken from. */
   middle: { x: number; z: number }
   /** Where the fort stands in the bedroom, for the scripts in art/. */
   room: { x: number; y: number; yaw: number }
@@ -31,11 +31,24 @@ export const OUTSIDE = -0.45
 export const WALL_TOP = 2.5
 export const THICKNESS = 0.2
 
-/** The shutter, which hangs in front of the wall while it is shut. */
-export const SHUTTER: Box = {
+/** m the open shutter hangs higher than the shut one. */
+export const RAISED = LEVEL.door.height - 0.12
+
+/** The shutter, which hangs in front of the wall. raised: m it has slid up. */
+export const shutter = (raised: number): Box => ({
   x1: LEVEL.door.x + THICKNESS / 2, x2: LEVEL.door.x + THICKNESS / 2 + 0.12,
-  z1: LEVEL.door.z1, z2: LEVEL.door.z2, y1: 0, y2: LEVEL.door.height,
-}
+  z1: LEVEL.door.z1, z2: LEVEL.door.z2, y1: raised, y2: raised + LEVEL.door.height,
+})
+export const SHUTTER = shutter(0)
+
+const { button, sign } = LEVEL
+/** The gold button on its plate, as art/fort.py models them. */
+const BUTTON: Box[] = [
+  { x1: button.x, x2: button.x + 0.15, y1: button.y - 0.49, y2: button.y + 0.49, z1: button.z - 0.49, z2: button.z + 0.49 },
+  { x1: button.x, x2: button.x + 0.26, y1: button.y - 0.3, y2: button.y + 0.3, z1: button.z - 0.3, z2: button.z + 0.3 },
+]
+/** The board over the way in, likewise. */
+const SIGN: Box = { x1: sign.x - 2.36, x2: sign.x + 2.36, y1: sign.y - 0.56, y2: sign.y + 0.68, z1: sign.z, z2: sign.z + 0.15 }
 
 const within = (r: Rect, x: number, z: number) => x >= r.x1 && x <= r.x2 && z >= r.z1 && z <= r.z2
 const tops = LEVEL.floors.toReversed()
@@ -55,9 +68,10 @@ export function blockAt(x: number, z: number): number | null {
   return LEVEL.blocks.find(b => within(b, x, z))?.y2 ?? null
 }
 
-/** What stops the visitor: walls with their gaps, and the doorway while it is shut. */
+/** What stops the visitor: walls with their gaps, the button, and the doorway while it is shut. */
 export function solidWalls(doorOpen: boolean): Wall[] {
-  return LEVEL.walls.flatMap(wall => {
+  const inFront = { x1: button.x + 0.2, x2: button.x + 0.2, z1: button.z - 0.3, z2: button.z + 0.3 }
+  return [inFront, ...LEVEL.walls.flatMap(wall => {
     const { x1, z1, x2, z2 } = wall
     const door = wall.openings.find(o => o.door)
     if (!door) return [{ x1, z1, x2, z2 }]
@@ -68,11 +82,20 @@ export function solidWalls(doorOpen: boolean): Wall[] {
     if (doorOpen) return sides
     const x = (SHUTTER.x1 + SHUTTER.x2) / 2
     return [...sides, { x1: x, x2: x, z1: door.from, z2: door.to }]
-  })
+  })]
 }
 
-/** What stops a dart: walls around their openings, blocks, and the door while it is shut. */
-export function dartBoxes(doorOpen: boolean): Box[] {
+/** The sides of the sunken middle, just outside it. */
+function sides(): Box[] {
+  const pit = LEVEL.floors.find(f => f.name === 'pit')!, { x1, x2, z1, z2 } = pit, t = 0.1
+  return [
+    { x1: x1 - t, x2: x1, z1, z2 }, { x1: x2, x2: x2 + t, z1, z2 }, { x1, x2, z1: z1 - t, z2: z1 }, { x1, x2, z1: z2, z2: z2 + t },
+  ].map(side => ({ ...side, y1: pit.y, y2: 0 }))
+}
+
+/** What stops a dart: walls around their openings, everything that stands or hangs there, and the
+ *  door, wherever it is. raised: m the door has slid up. */
+export function dartBoxes(raised = 0): Box[] {
   const half = THICKNESS / 2
   const walls = LEVEL.walls.flatMap(({ x1, z1, x2, z2, openings }) => {
     const [start, end] = x1 === x2 ? [z1, z2] : [x1, x2]
@@ -86,5 +109,5 @@ export function dartBoxes(doorOpen: boolean): Box[] {
     }
     return [...boxes, piece(at, end + half, OUTSIDE, WALL_TOP)]
   })
-  return [...walls, ...LEVEL.blocks, ...doorOpen ? [] : [SHUTTER]]
+  return [...walls, ...sides(), ...LEVEL.blocks, SIGN, ...BUTTON, shutter(raised)]
 }

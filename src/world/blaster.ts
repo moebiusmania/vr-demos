@@ -4,7 +4,11 @@ import { ease } from './effects'
 const HELD = new Vector3(0.28, -0.365, -0.66) // m from your eyes to the grip
 const SIZE = 0.85
 const LAG = 20 // 1/s; how fast it follows your gaze
-const ROOM = 1.35 // m: with less than this ahead it tips up, so that it never pokes through a wall
+// The corners of its far end as you see it, held normally and tipped up, and what it needs to the right
+// of your eyes. A wall that is nearer than that makes it tuck in, tip up, or go out of sight.
+const TIP = [[0.19, -0.1, -1.1], [0.36, -0.1, -1.1], [0.36, -0.4, -1]].map(at => new Vector3(...at))
+const TIP_UP = [[0.19, 0, -0.56], [0.36, 0, -0.56], [0.19, -0.6, -0.5], [0.36, -0.6, -0.5]].map(at => new Vector3(...at))
+const RIGHT = [new Vector3(0.45, 0, 0)]
 const BACK = 0.045, UP = 0.11 // m and rad of its kick; the view never kicks
 const AWAY = 0.55 // m lower while it is out of sight
 
@@ -18,6 +22,7 @@ export class Blaster {
   private readonly offset = new Vector3()
   private recoil = 0
   private raised = 0
+  private tucked = 0
   private away = 1
   private started = false
   private clock = 0
@@ -41,20 +46,27 @@ export class Blaster {
     this.recoil = 1
   }
 
-  /** ahead: m that are free in front of you. walked: m since the last frame. */
-  update(dt: number, eye: Vector3, view: Quaternion, ahead: number, walked: number, hidden: boolean): void {
+  /** free: m from your eyes to what is next that way. walked: m since the last frame. */
+  update(dt: number, eye: Vector3, view: Quaternion, free: (way: Vector3) => number, walked: number, hidden: boolean): void {
     this.clock += walked
     if (this.started) this.facing.slerp(view, 1 - Math.exp(-LAG * dt))
     else this.facing.copy(view)
     this.started = true
+    // m missing to the worst of these corners, seen from your eyes
+    const missing = (corners: Vector3[], tucked: number) => Math.max(...corners.map(at => {
+      const far = this.offset.copy(at).setX(at.x - tucked).length()
+      return far - free(this.offset.applyQuaternion(this.facing).normalize())
+    }))
     this.recoil = ease(this.recoil, 0, 13, dt)
-    this.raised = ease(this.raised, MathUtils.clamp((ROOM - ahead) / 0.8, 0, 1), 9, dt)
-    this.away = ease(this.away, hidden ? 1 : 0, 10, dt)
+    this.tucked = ease(this.tucked, MathUtils.clamp(missing(RIGHT, 0), 0, 0.15), 9, dt)
+    this.raised = ease(this.raised, MathUtils.clamp((missing(TIP, this.tucked) + 0.1) / 0.45, 0, 1), 9, dt)
+    this.away = ease(this.away, hidden ? 1 : MathUtils.clamp((missing(TIP_UP, this.tucked) + 0.1) / 0.1, 0, 1), 10, dt)
     this.root.visible = this.away < 0.95
 
     this.offset.copy(HELD)
+    this.offset.x -= this.tucked
     this.offset.y += 0.006 * Math.sin(this.clock * 7) - AWAY * this.away - 0.04 * this.raised
-    this.offset.z += BACK * this.recoil + 0.3 * this.raised
+    this.offset.z += BACK * this.recoil + 0.3 * this.raised + 0.25 * this.away
     this.root.position.copy(eye).add(this.offset.applyQuaternion(this.facing))
     // A little to the left, toward what you are looking at.
     this.tilt.setFromEuler(this.angles.set(UP * this.recoil + 1.05 * this.raised, 0.05, 0))

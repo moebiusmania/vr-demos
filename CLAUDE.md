@@ -40,6 +40,6 @@ Use the `caveman` MCP tools and `rtk` whenever they are available, to reduce tok
 
 **Sound (`src/sound/`).** No audio files: `waves.ts` computes every sound, `music.ts` arranges one tune per place, `places.ts` decides what a place sounds like, and only `sound.ts` touches Web Audio. The director opens and closes a place's sound with the iris; stages just call `world.sound`. The context must be created inside the Start tap, after motion was asked for. Never set `navigator.audioSession`: the silent switch is the mute control.
 
-**Pure logic** lives in `src/maze/`, `src/ride/`, `src/robots/`, `src/input/` and `src/platform/`, and `tests/` covers it. Platform wrappers feature-detect and swallow failures, because Safari lacks several of these APIs.
+**Pure logic** lives in `src/maze/`, `src/ride/`, `src/robots/`, `src/input/` and `src/platform/`, and `tests/` covers it. `tests/robots-stage.test.ts` also plays the whole robot tag stage with its real models, without a browser. Platform wrappers feature-detect and swallow failures, because Safari lacks several of these APIs.
 
 **Three.js version.** `three` is aliased to `super-three@0.184.0`, the build A-Frame 1.8 expects. Import `three` and `three/examples/jsm/...` normally, but don't upgrade it independently of A-Frame.

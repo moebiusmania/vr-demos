@@ -6,7 +6,7 @@ import { aim, RANGE, touches, type Target } from '../src/robots/aim'
 import { Body, JUMP_HEIGHT, JUMP_TIME, RADIUS } from '../src/robots/body'
 import { castRobots, COLOURS, KINDS, Round } from '../src/robots/round'
 import { CLEAR, Wanderer, ZONES } from '../src/robots/wander'
-import { blockAt, dartBoxes, groundAt, LEVEL, solidWalls, type Box } from '../src/robots/level'
+import { blockAt, dartBoxes, groundAt, LEVEL, RAISED, solidWalls, type Box } from '../src/robots/level'
 import { wish, type Here } from '../src/robots/wish'
 
 const contains = (b: Box, x: number, y: number, z: number) => x > b.x1 && x < b.x2 && y > b.y1 && y < b.y2 && z > b.z1 && z < b.z2
@@ -41,7 +41,7 @@ describe('the fort', () => {
     expect(solidWalls(false).length - solidWalls(true).length).toBe(1)
   })
   test('darts fly through the gaps, and nothing else', () => {
-    const boxes = dartBoxes(false)
+    const boxes = dartBoxes()
     const at = (x: number, y: number, z: number) => boxes.some(b => contains(b, x, y, z))
     const wall = LEVEL.walls.find(w => w.openings.length === 3)!
     for (const gap of wall.openings) {
@@ -54,7 +54,7 @@ describe('the fort', () => {
     expect(at(wall.x1, 1.3, (first.to + second.from) / 2)).toBe(true)
     const door = [LEVEL.door.x + 0.15, 1, (LEVEL.door.z1 + LEVEL.door.z2) / 2] as const
     expect(at(...door)).toBe(true)
-    expect(dartBoxes(true).some(b => contains(b, ...door))).toBe(false)
+    expect(dartBoxes(RAISED).some(b => contains(b, ...door))).toBe(false)
   })
   test('blocks are low enough to jump on, and stop darts', () => {
     expect(LEVEL.blocks.length).toBe(6)
@@ -62,20 +62,28 @@ describe('the fort', () => {
       const x = (b.x1 + b.x2) / 2, z = (b.z1 + b.z2) / 2
       expect(blockAt(x, z)).toBe(0.4)
       expect(groundAt(x, z)).toBe(0) // the floor under it
-      expect(dartBoxes(true).some(box => contains(box, x, 0.2, z))).toBe(true)
+      expect(dartBoxes(RAISED).some(box => contains(box, x, 0.2, z))).toBe(true)
     }
     expect(blockAt(0, -4)).toBe(null)
   })
 })
 
 describe('the door', () => {
-  const inDoorway = (z: number, open: boolean) => dartBoxes(open).filter(b => b.x1 < -10.5 && b.x2 > -11.2 && b.z1 < z && b.z2 > z && b.y1 < 1 && b.y2 > 1)
+  const inDoorway = (z: number, raised: number) => dartBoxes(raised).filter(b => b.x1 < -10.5 && b.x2 > -11.2 && b.z1 < z && b.z2 > z && b.y1 < 1 && b.y2 > 1)
   test('hangs in front of the wall while it is shut, and is gone when it is open', () => {
-    const [shutter, ...more] = inDoorway(-18.5, false)
+    const [shutter, ...more] = inDoorway(-18.5, 0)
     expect(more).toEqual([])
     expect(shutter.x1).toBeCloseTo(-10.9)
     expect(shutter.x2).toBeCloseTo(-10.78)
-    expect(inDoorway(-18.5, true)).toEqual([])
+    expect(inDoorway(-18.5, RAISED)).toEqual([])
+  })
+  test('stops darts wherever it is on its way up', () => {
+    const eye = new Vector3(-9, 1.6, -18.5), at = (y: number, raised: number) => aim(eye, new Vector3(-10.78, y, -18.5).sub(eye).normalize(), dartBoxes(raised), [], false).distance
+    const near = (y: number) => Math.hypot(1.78, y - 1.6)
+    expect(at(0.6, 0)).toBeCloseTo(near(0.6))
+    expect(at(0.6, 1)).toBeGreaterThan(near(0.6) + 1) // under it
+    expect(at(1.3, 1)).toBeCloseTo(near(1.3))
+    expect(at(2.3, RAISED)).toBeCloseTo(near(2.3)) // still hanging over the doorway
   })
   test('keeps your face off it', () => {
     const body = new Body(-9, -18.5)
@@ -83,6 +91,15 @@ describe('the door', () => {
     expect(body.x).toBeGreaterThan(-10.78 + 0.25)
     for (let i = 0; i < 120; i++) body.step({ x: -2 / 60, z: 0 }, 1 / 60, solidWalls(true), [])
     expect(body.x).toBeLessThan(-12)
+  })
+})
+
+describe('the button', () => {
+  test('keeps your face off it', () => {
+    const face = LEVEL.button.x + 0.26, body = new Body(-14, LEVEL.button.z)
+    for (let i = 0; i < 300; i++) body.step({ x: -2 / 60, z: 0 }, 1 / 60, solidWalls(true), [])
+    expect(body.x).toBeGreaterThan(face + 0.25)
+    expect(body.x).toBeLessThan(face + 1) // but lets you come close
   })
 })
 
@@ -343,7 +360,7 @@ describe('the round', () => {
 })
 
 describe('aiming', () => {
-  const boxes = dartBoxes(false)
+  const boxes = dartBoxes()
   const robot = (x: number, z: number, height = 1, y = 0): Target => ({ x, y, z, height, radius: 0.29 * height })
   const eye = new Vector3(0, 1.6, -4)
   const toward = (from: Vector3, x: number, y: number, z: number) => new Vector3(x, y, z).sub(from).normalize()
@@ -364,6 +381,17 @@ describe('aiming', () => {
   test('finds the floor of the sunken middle, not the one that is missing there', () => {
     const over = new Vector3(-4, 1.6, -18.5)
     expect(aim(over, new Vector3(0, -1, 0), boxes, [], false).distance).toBeCloseTo(2.05)
+  })
+  test('stops at the sides of the sunken middle', () => {
+    const inside = new Vector3(-4, 1.15, -18.5)
+    for (const [x, z] of [[-0.5, -18.5], [-4, -21], [-7.5, -20.5], [-6, -16]]) {
+      expect(aim(inside, toward(inside, x, -0.2, z), boxes, [], false).distance).toBeCloseTo(Math.hypot(x + 4, 1.35, z + 18.5))
+    }
+  })
+  test('stops at the sign and at the button', () => {
+    const start = new Vector3(0, 2.05, 1.2), last = new Vector3(-13, 1.6, -18.5)
+    for (const x of [-2, 0, 2]) expect(aim(start, toward(start, x, 3.1, -1.85), boxes, [], false).distance).toBeCloseTo(Math.hypot(x, 1.05, 3.05))
+    expect(aim(last, toward(last, -16.64, 1.25, -18.5), boxes, [], false).distance).toBeCloseTo(Math.hypot(3.64, 0.35))
   })
   test('lands on a ramp, not inside it', () => {
     const above = new Vector3(0, 2.05, 1), spot = new Vector3(0, groundAt(0, -2.2), -2.2)

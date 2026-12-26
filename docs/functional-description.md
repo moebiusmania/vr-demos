@@ -24,7 +24,7 @@ The app is a single page. Motion access is asked for once, at the start, and eve
 
 Features the browser lacks are skipped without an error. Where full screen is not available, the start screen suggests adding the page to the Home Screen. After Start, a phone held in portrait shows a hint to turn it sideways.
 
-If motion access is denied, a message explains how to fix it and offers **Reload** or **Continue without head tracking**. In the second case the user looks around by dragging a finger.
+If motion access is denied, a message explains how to fix it and offers **Reload** or **Continue without head tracking**. In the second case the user looks around by dragging a finger. A gamepad cannot turn the view, so with a gamepad alone the user only ever faces one way.
 
 Head tracking covers **rotation only**. Physically moving the head does not move the viewpoint.
 
@@ -119,7 +119,7 @@ A cardboard fort on the bedroom floor, early in the morning. Ten wind-up robots 
 | --- | --- |
 | Fort | A raised start, down three steps into a corridor with windows, a large room with a sunken middle, and a last room behind a door. The layout is always the same (`src/robots/level.json`) |
 | Robots | Ten in every round: two in the corridor, five in the large room and three in the last. Three shapes, seven colours, 0.6 to 1.9 m tall. They walk, stop and turn at random, stay in their part of the fort and never block the way |
-| Blaster | Held on the right. One press shoots one dart, as often as the user likes. The last 20 darts stay where they stuck. It tips up when the user stands close to a wall |
+| Blaster | Held on the right. One press shoots one dart, as often as the user likes. The last 20 darts stay where they stuck, also on a robot that sits down. Close to a wall it tucks in and tips up, and right in front of one it drops out of sight |
 | Aiming | The dart goes where the dot is. The ring around the dot shows that a robot, the door, the button or the Home token would be hit |
 | A hit | The robot sits down, closes its eyes and sleeps until the round ends |
 | Movement | 2 m/s, relative to where the user is looking. Steps are climbed by walking. A jump is 0.55 m high and gets the user onto the toy blocks |
