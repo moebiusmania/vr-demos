@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { Matrix4, Vector3 } from 'three'
 import { RIDE_TIME } from '../src/ride/timetable'
 import { CHIME, FANFARE, JINGLE, Music, type Due, type Score } from '../src/sound/music'
-import { cubeSound, Every, hubSound, labyrinthSound, rideSound, type Air } from '../src/sound/places'
+import { cubeSound, Every, hubSound, labyrinthSound, rideSound, robotsSound, type Air, type Heard } from '../src/sound/places'
 import { Sound } from '../src/sound/sound'
 import { BASS, MELODY, parse, TUNE_BEATS } from '../src/sound/tune'
 import { EFFECTS, note, RATE, room, wave } from '../src/sound/waves'
@@ -84,6 +84,15 @@ describe('music', () => {
     expect(answers).toHaveLength(2)
     expect(answers[0].level).toBeLessThan(first.level / 2)
     expect(answers[1].level).toBeLessThan(answers[0].level / 2)
+  })
+  test('in the fort the tune is plucked low, over a wood block', () => {
+    const round = TUNE_BEATS * 60 / 92
+    const fort = hear('robots', round + 7.9, 0.25)
+    expect(new Set(fort.map(n => n.instrument))).toEqual(new Set(['pluck', 'block']))
+    expect(Math.max(...fort.map(n => n.midi))).toBe(93 - 12)
+    expect(fort.some(n => n.at > round)).toBe(false) // a breath of 8 s
+    const knocks = fort.filter(n => n.instrument === 'block').map(n => n.at * 92 / 60)
+    expect(knocks.slice(0, 3)).toEqual([1, 3, 5].map(beat => expect.closeTo(beat)))
   })
   test('flourishes are short and start at once', () => {
     for (const phrase of [FANFARE, JINGLE, CHIME]) {
@@ -267,6 +276,64 @@ describe('places', () => {
     expect(count('step')).toBe(10)
     maze.win()
     expect(count('jingle')).toBe(1)
+  })
+  const fort = (robots: number) => {
+    const { count, heard, air } = listener()
+    const eye = new Vector3(0, 1.6, 0)
+    const list: Heard[] = Array.from({ length: robots }, (_, i) => ({ at: new Vector3(0, 0.5, -3 - i), walked: 0, asleep: false, excited: false }))
+    const sound = robotsSound(air, new Vector3(-20, 20, -10))
+    const live = (seconds: number, robotStep = 0, ownStep = 0) => {
+      for (const r of list) r.walked = robotStep
+      for (let t = 0; t < seconds; t += 1 / 60) sound.update(1 / 60, ownStep, eye, list)
+    }
+    return { count, heard, list, sound, live }
+  }
+  test('robots whirr as they walk, and are silent when they stand or sleep', () => {
+    const { count, list, live } = fort(1)
+    live(10)
+    expect(count('whirr')).toBe(0)
+    live(10, 0.5 / 60)
+    const walking = count('whirr')
+    expect(walking).toBeGreaterThan(8)
+    list[0].asleep = true
+    live(10, 0.5 / 60)
+    expect(count('whirr')).toBe(walking)
+  })
+  test('no more than the three nearest robots whirr', () => {
+    const three = fort(3), ten = fort(10)
+    three.live(20, 0.5 / 60)
+    ten.live(20, 0.5 / 60)
+    expect(ten.count('whirr')).toBe(three.count('whirr'))
+  })
+  test('excited robots whirr on the spot', () => {
+    const { count, list, live } = fort(1)
+    list[0].excited = true
+    live(2)
+    expect(count('whirr')).toBeGreaterThan(3)
+  })
+  test('the fort answers to what happens in it', () => {
+    const { count, heard, sound, live } = fort(1), at = new Vector3()
+    live(5, 0, 7.51 / 300)
+    expect(count('step')).toBe(10)
+    const said = (act: () => void) => {
+      const before = heard.length
+      act()
+      return heard.slice(before)
+    }
+    expect(said(() => sound.shoot())).toEqual(['pop'])
+    expect(said(() => sound.stick(at))).toEqual(['thup'])
+    expect(said(() => sound.sleep(at))).toEqual(['doze'])
+    expect(said(() => sound.jump())).toEqual(['hop'])
+    expect(said(() => sound.land())).toEqual(['step'])
+    expect(said(() => sound.door())).toEqual(['slide'])
+    expect(said(() => sound.early())).toEqual(['clunk', 'rattle'])
+    expect(said(() => sound.ready())).toEqual(['jingle'])
+    expect(said(() => sound.win())).toEqual(['clunk', 'fanfare'])
+  })
+  test('birds sing outside the fort now and then', () => {
+    const { count, live } = fort(0)
+    live(120)
+    expect(count('bird')).toBeGreaterThan(10)
   })
   test('the night in the labyrinth breathes, and an owl calls now and then', () => {
     const { air, count, hisses } = listener()

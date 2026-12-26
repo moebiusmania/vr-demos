@@ -92,19 +92,24 @@ export function hubSound(air: Air) {
 
 const WINDOW = new Vector3(7, 4.9, -0.7) // where the desk's sun comes from
 
-export function cubeSound(air: Air) {
-  const outside = air.spot(WINDOW, 4)
+/** Birds behind a window: a short song, a pause, another song. */
+function birds(window: Spot): (dt: number) => void {
   const song = new Sometimes(2, 6.5)
+  return dt => {
+    if (!song.due(dt)) return
+    const tune = 0.8 + 0.45 * Math.random(), notes = 2 + Math.floor(4 * Math.random())
+    let delay = 0
+    for (let i = 0; i < notes; i++) {
+      window.play('bird', { level: 0.13 + 0.09 * Math.random(), pitch: about(tune, 0.14), delay })
+      delay += 0.13 + 0.12 * Math.random()
+    }
+  }
+}
+
+export function cubeSound(air: Air) {
+  const sing = birds(air.spot(WINDOW, 4))
   return {
-    update(dt: number): void {
-      if (!song.due(dt)) return
-      const tune = 0.8 + 0.45 * Math.random(), notes = 2 + Math.floor(4 * Math.random())
-      let delay = 0
-      for (let i = 0; i < notes; i++) {
-        outside.play('bird', { level: 0.13 + 0.09 * Math.random(), pitch: about(tune, 0.14), delay })
-        delay += 0.13 + 0.12 * Math.random()
-      }
-    },
+    update: sing,
     blink(): void {
       air.play('blink', { level: 0.2, pitch: about(1) })
     },
@@ -169,6 +174,60 @@ export function labyrinthSound(air: Air, star: Vector3, window: Vector3) {
     },
     win(): void {
       air.phrase(JINGLE)
+    },
+  }
+}
+
+/** What there is to hear of a robot. walked: m since the last frame. */
+export interface Heard { at: Vector3; walked: number; asleep: boolean; excited: boolean }
+
+const TEETH = 0.3 // m a robot walks for one turn of its clockwork
+const FUSS = 1.1 // m/s: how fast its clockwork runs when it hops on the spot
+const NEAREST = 3 // robots that can be heard at a time
+
+export function robotsSound(air: Air, window: Vector3) {
+  const sing = birds(air.spot(window, 14))
+  const near = Array.from({ length: NEAREST }, () => ({ spot: air.spot(new Vector3(), 2.5), turn: new Every(TEETH) }))
+  const there = air.spot(new Vector3(), 3)
+  const foot = new Every(0.75)
+  let left = false
+  const at = (place: Vector3, name: Effect, how: Hit) => {
+    there.move(place)
+    there.play(name, how)
+  }
+  return {
+    /** walked: m you walked since the last frame. */
+    update(dt: number, walked: number, eye: Vector3, robots: readonly Heard[]): void {
+      sing(dt)
+      if (foot.count(walked)) {
+        left = !left
+        air.play('step', { level: 0.2, pitch: about(left ? 0.94 : 1.06, 0.04) })
+      }
+      const awake = robots.filter(r => !r.asleep).sort((a, b) => a.at.distanceToSquared(eye) - b.at.distanceToSquared(eye))
+      const alone = awake.length <= 2 // the last ones are hard to find
+      near.forEach(({ spot, turn }, i) => {
+        const robot = awake[i]
+        if (!robot) return
+        spot.move(robot.at)
+        const run = robot.excited ? Math.max(robot.walked, FUSS * dt) : robot.walked
+        if (turn.count(run)) spot.play('whirr', { level: robot.excited ? 0.8 : alone ? 0.55 : 0.32, pitch: about(robot.excited ? 1.25 : 1, 0.08) })
+      })
+    },
+    shoot(): void { air.play('pop', { level: 0.3, pitch: about(1) }) },
+    stick(place: Vector3): void { at(place, 'thup', { level: 0.5, pitch: about(1, 0.1) }) },
+    sleep(place: Vector3): void { at(place, 'doze', { level: 0.6, pitch: about(1) }) },
+    jump(): void { air.play('hop', { level: 0.2, pitch: about(1) }) },
+    land(): void { air.play('step', { level: 0.3, pitch: about(0.8, 0.04) }) },
+    door(): void { air.play('slide', { level: 0.32 }) },
+    early(): void {
+      air.play('clunk', { level: 0.3 })
+      air.play('rattle', { level: 0.35, delay: 0.12 })
+    },
+    /** Everybody sleeps: the button lights up. */
+    ready(): void { air.phrase(JINGLE) },
+    win(): void {
+      air.play('clunk', { level: 0.35 })
+      air.phrase(FANFARE)
     },
   }
 }

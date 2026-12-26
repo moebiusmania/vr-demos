@@ -1,7 +1,7 @@
 import { BASS, MELODY, TUNE_BEATS } from './tune'
 
 export type Instrument = 'box' | 'glock' | 'piano' | 'pluck' | 'shaker' | 'block'
-export type Score = 'hub' | 'cube' | 'ride' | 'labyrinth'
+export type Score = 'hub' | 'cube' | 'ride' | 'labyrinth' | 'robots'
 
 /** A note to play. at: s, on the clock the music was started with. */
 export interface Due { instrument: Instrument; midi: number; level: number; at: number }
@@ -21,9 +21,9 @@ function voice(notes: typeof MELODY, instrument: Instrument, level: number, shif
 const answered = (hits: Hit[]) => [[0, 1], [0.75, 0.38], [1.5, 0.15]]
   .flatMap(([later, part]) => hits.map(h => ({ ...h, beat: h.beat + later, level: h.level * part })))
 
-/** The same knock every so many beats, from the second round on. */
-function drum(instrument: Instrument, first: number, every: number, level: number): Hit[] {
-  return Array.from({ length: TUNE_BEATS / every }, (_, i) => ({ beat: first + i * every, instrument, midi: 60, level, from: 1 }))
+/** The same knock every so many beats, from the second round on unless told otherwise. */
+function drum(instrument: Instrument, first: number, every: number, level: number, from = 1): Hit[] {
+  return Array.from({ length: TUNE_BEATS / every }, (_, i) => ({ beat: first + i * every, instrument, midi: 60, level, from }))
 }
 
 /** One tune, played another way in every place. */
@@ -41,6 +41,11 @@ const SCORES: Record<Score, Arrangement> = {
   labyrinth: {
     bpm: 50, rounds: Infinity, rest: 12,
     hits: [...answered(voice(MELODY.filter(onBeat(2)), 'box', 0.7, -12)), ...voice(BASS.filter(onBeat(4)), 'pluck', 0.45)],
+  },
+  // On tiptoe: everything plucked, with a knock on every other beat.
+  robots: {
+    bpm: 92, rounds: Infinity, rest: 8,
+    hits: [...voice(MELODY, 'pluck', 0.62, -12), ...voice(BASS, 'pluck', 0.5), ...drum('block', 1, 2, 0.17, 0)],
   },
 }
 for (const { hits } of Object.values(SCORES)) hits.sort((a, b) => a.beat - b.beat)

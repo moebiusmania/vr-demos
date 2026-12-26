@@ -107,6 +107,46 @@ const EFFECT_RECIPES = {
     knock(out, 2300, 0.035, 0.7)
     knock(out, 1900, 0.04, 1, 0.13)
   }],
+  /** A foam dart leaves: a puff of air and a small thump. */
+  pop: [0.2, (out, random) => {
+    sing(out, t => 120 + 190 * Math.exp(-t / 0.018), fade(0.11), 0, 0.2)
+    rustle(out, random, t => 500 + 1500 * Math.exp(-t / 0.03), t => 0.8 * fade(0.09)(t), 1.1)
+  }],
+  /** Its soft tip on cardboard. */
+  thup: [0.16, (out, random) => {
+    ring(out, 205, 0.8, 0.08)
+    ring(out, 335, 0.4, 0.05)
+    rustle(out, random, still(800), t => 0.6 * fade(0.04)(t), 0.9)
+  }],
+  /** A clockwork runs down: the ticks come later and lower, over a tin yawn. */
+  doze: [1.5, out => {
+    let at = 0
+    for (let i = 0; i < 12; i++) {
+      knock(out, 1500 * 0.92 ** i, 0.045, 0.9 - 0.045 * i, at)
+      at += 0.042 * 1.19 ** i
+    }
+    for (const [ratio, level] of [[1, 0.2], [2, 0.07], [3, 0.03]]) sing(out, t => ratio * (430 - 190 * t), t => level * swell(1.2)(t), 0.15, 1.2)
+  }],
+  /** A few teeth of a turning clockwork. */
+  whirr: [0.34, (out, random) => {
+    for (let i = 0; i < 6; i++) knock(out, 980 + 160 * (i % 2), 0.028, 0.6 + 0.4 * random(), 0.047 * i)
+    rustle(out, random, still(1500), t => 0.16 * swell(0.3)(t), 0.7)
+  }],
+  /** Up you go: two feet push off. */
+  hop: [0.24, (out, random) => {
+    ring(out, 150, 0.5, 0.09)
+    rustle(out, random, t => 420 + 2600 * t, swell(0.2), 1)
+  }],
+  /** A sheet of cardboard is pulled up between two rulers, and stops. */
+  slide: [1.05, (out, random) => {
+    rustle(out, random, t => 620 + 700 * t + 90 * Math.sin(46 * t), t => 0.9 * swell(0.92)(t), 0.8)
+    knock(out, 230, 0.1, 0.5, 0.86)
+  }],
+  /** A big wooden button goes in. */
+  clunk: [0.4, out => {
+    knock(out, 260, 0.13)
+    knock(out, 165, 0.2, 0.9, 0.075)
+  }],
   cricket: [0.3, out => {
     for (let i = 0; i < 4; i++) sing(out, still(4350), swell(0.042), 0.066 * i, 0.042)
   }],
