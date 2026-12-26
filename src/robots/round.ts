@@ -29,7 +29,6 @@ export function castRobots(seed: number): Robot[] {
 /** One round: everybody is awake at first, and the button ends it once everybody sleeps. */
 export class Round {
   readonly robots: Wanderer[] = []
-  doorOpen = false
   private over = false
 
   constructor(seed: number) {
